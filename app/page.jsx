@@ -55,6 +55,8 @@ function Star() {
 }
 export default function Home() {
   const [data, setData] = useState(null),
+    [connectionError, setConnectionError] = useState(""),
+    [attempt, setAttempt] = useState(0),
     [member, setMember] = useState(false),
     [panel, setPanel] = useState(""),
     [invite, setInvite] = useState(""),
@@ -89,12 +91,12 @@ export default function Home() {
         }
       })
       .catch((e) => {
-        if (live) note(e.message);
+        if (live) setConnectionError(e.message);
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
   useEffect(() => {
     thread.current.scrollTop = thread.current.scrollHeight;
   }, [messages]);
@@ -258,7 +260,26 @@ export default function Home() {
             </button>
           </div>
           <div id="thread" ref={thread} aria-live="polite">
-            {!messages.length && (
+            {connectionError && (
+              <article role="alert">
+                <h2>Couldn’t connect to Twiggy</h2>
+                <p>{connectionError}</p>
+                <button
+                  id="reconnect"
+                  onClick={() => {
+                    setConnectionError("");
+                    setAttempt((n) => n + 1);
+                  }}
+                >
+                  Retry connection
+                </button>
+                <small>
+                  Running locally? Start both services with{" "}
+                  <code>npm run dev</code> in the project folder.
+                </small>
+              </article>
+            )}
+            {!connectionError && !messages.length && (
               <article>
                 <div className="star">
                   <Star />

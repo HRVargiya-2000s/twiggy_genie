@@ -8,20 +8,37 @@ import sqlite3
 from contextlib import contextmanager
 from functools import lru_cache
 
+import psycopg
+
 from .commerce import check, key, now
 
 URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
 
 
+class StoreUnavailable(RuntimeError):
+    pass
+
+
 @contextmanager
 def database():
-    if URL:
-        import psycopg
+    try:
+        with _connection() as query:
+            yield query
+    except (sqlite3.Error, psycopg.Error) as exc:
+        raise StoreUnavailable(
+            "Cannot connect to the order database. Check the database settings and try again."
+        ) from exc
 
+
+@contextmanager
+def _connection():
+    if URL:
         db = psycopg.connect(URL, connect_timeout=8)
     else:
         if os.getenv("VERCEL"):
-            raise RuntimeError("DATABASE_URL required")
+            raise StoreUnavailable(
+                "Database missing. Configure DATABASE_URL in Vercel and redeploy."
+            )
         db = sqlite3.connect(os.getenv("TWIGGY_DB", "twiggy.sqlite"), timeout=8)
     try:
         yield lambda sql, *args: db.execute(

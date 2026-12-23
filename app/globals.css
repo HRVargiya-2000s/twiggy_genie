@@ -624,3 +624,12 @@ summary {
     margin-top: 0;
   }
 }
+#reconnect {
+  background: #203f30;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 24px;
+}
+article[role="alert"] h2 {
+  justify-content: center;
+}

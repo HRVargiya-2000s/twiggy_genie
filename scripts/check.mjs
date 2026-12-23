@@ -44,7 +44,7 @@ try {
   }
   await execute(
     process.execPath,
-    testing ? ["--test", "app.test.js"] : ["eval.js"],
+    testing ? ["--test", "app.test.js", "client.test.js"] : ["eval.js"],
   );
 } finally {
   if (api?.exitCode === null) {

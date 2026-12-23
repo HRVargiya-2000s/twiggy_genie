@@ -28,6 +28,10 @@ Try “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts
 
 Local storage uses SQLite in `twiggy.sqlite`. No external services are required. Set `DATABASE_URL` to use a PostgreSQL database with permission to create tables. The JSON catalogue loads directly at startup. IDs remain unchanged.
 
+## Connection troubleshooting
+
+Start both services from the project root with `npm run dev`. Running `next dev` directly starts only the web app. Visit http://localhost:3000/health and look for `{"ok":true}`. This checks the database through the same Next.js proxy that serves the app. If the page failed during startup, choose **Retry connection**. If checkout was interrupted, check your latest order before confirming again.
+
 ## Try the features
 
 - Open **Browse menus** to see dishes that fit your profile. The same filters apply to search, cart edits and checkout.
@@ -67,7 +71,7 @@ npm test
 npm run eval
 ```
 
-The suite includes six Python checks and nine integration tests. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
+The suite includes six Python checks, one browser-client recovery test and nine integration tests. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
 
 | Local run | Result |
 | --- | ---: |

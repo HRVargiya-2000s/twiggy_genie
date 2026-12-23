@@ -34,6 +34,11 @@ app = FastAPI(title="Twiggy Genie", docs_url="/api/docs", openapi_url="/api/sche
 app.router.routes.append(Route("/mcp", Remote(), methods=["POST"]))
 
 
+@app.exception_handler(store.StoreUnavailable)
+def unavailable(_, exc):
+    return JSONResponse({"error": str(exc)}, 503)
+
+
 @app.exception_handler(Problem)
 def bad(_, e):
     return JSONResponse({"error": str(e)}, 400)
@@ -84,6 +89,9 @@ class Chat(BaseModel):
 
 @app.get("/health")
 def health():
+    store.initialize()
+    with store.database() as query:
+        query("SELECT 1 FROM genie_users LIMIT 1").fetchone()
     return {"ok": True}
 
 
