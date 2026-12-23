@@ -1,5 +1,9 @@
 # Twiggy Genie
 
+[Open the live app](https://twiggygenie-khaki.vercel.app) · [API reference](https://twiggygenie-khaki.vercel.app/api/docs) · [Health check](https://twiggygenie-khaki.vercel.app/health)
+
+**Streamable HTTP MCP endpoint** `https://twiggygenie-khaki.vercel.app/mcp`
+
 Order a simulated meal through a web chat or a remote MCP client. The Next.js App Router interface talks to a Python FastAPI backend. The chat agent and remote clients share the same eight MCP tools and account state. The catalogue contains the supplied 120 restaurants and 3,000 dishes in six Indian cities. No payments or deliveries occur.
 
 [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md) · [Evaluation report](results.json) · [Dataset notes](data/README.md)
@@ -41,15 +45,15 @@ Start both services from the project root with `npm run dev`. Running `next dev`
 
 ## Connect a real MCP client
 
-Create a new, isolated evaluation profile. Replace BASE with the public origin after deployment.
+Create a new, isolated evaluation profile. For local testing, change BASE to http://localhost:3000.
 
 ```sh
-BASE=http://localhost:3000
+BASE=https://twiggygenie-khaki.vercel.app
 curl -sS "$BASE/api/eval/token" -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 
-The response is `{"token":"..."}`. Keep it private. Run `npx @modelcontextprotocol/inspector`, select Streamable HTTP, use `http://localhost:3000/mcp`, set the Authorization header to `Bearer YOUR_TOKEN` and connect. A browser-based client may need the Inspector proxy. The server accepts stateless POST requests. GET streams are optional in this transport and return 405.
+The response is `{"token":"..."}`. Keep it private. Run `npx @modelcontextprotocol/inspector`, select Streamable HTTP, use `https://twiggygenie-khaki.vercel.app/mcp`, set the Authorization header to `Bearer YOUR_TOKEN` and connect. A browser-based client may need the Inspector proxy. The server accepts stateless POST requests. GET streams are optional in this transport and return 405.
 
 | Tool | Example arguments | Behavior |
 | --- | --- | --- |
@@ -87,9 +91,9 @@ Cases 5, 15 and 29 requested biryani in Pune or Delhi without an open matching r
 
 ## Vercel setup
 
-Deployment is pending. Import this repository as a Next.js project with the root directory unchanged. The Python ASGI function and rewrites are in api/index.py and vercel.json. Install Python dependencies from requirements.txt. The production build needs both runtimes. Connect a pooled PostgreSQL database such as Neon and supply DATABASE_URL or POSTGRES_URL in Vercel's private environment settings. Use a dedicated database. The server fails closed when a Vercel deployment has no database. Use Node 24. After deploying, check /health, create a test token and repeat the Inspector flow against the public URL. The judges must be able to reach the production endpoint without Vercel login.
+Production runs on Vercel with a Neon PostgreSQL database. For another deployment, import this repository as a Next.js project with the root directory unchanged. The Python ASGI function and rewrites are in api/index.py and vercel.json. Install Python dependencies from requirements.txt. The production build needs both runtimes. Connect a pooled PostgreSQL database such as Neon and supply DATABASE_URL or POSTGRES_URL in Vercel's private environment settings. Use a dedicated database. The server fails closed when a Vercel deployment has no database. Use Node 24. After deploying, check /health, create a test token and repeat the Inspector flow against the public URL. The judges must be able to reach the production endpoint without Vercel login.
 
-Optional GEMINI_API_KEY enables a Gemini 2.5 Flash structured intent parser. This sends search messages to Google, with no access to tokens or tool execution. The order and confirmation decisions stay in code. Without a key or when parsing fails, Genie uses local rules. Set any local secrets in the shell environment before starting the project. GEMINI_MODEL overrides the default model. Live Gemini parsing, hosted PostgreSQL and Vercel routing have not been verified. Both SQLite and a local PostgreSQL server passed the integration suite. With model usage, results include returned usage metadata and leave monetary cost unknown. Do not commit secrets.
+Optional GEMINI_API_KEY enables a Gemini 2.5 Flash structured intent parser. This sends search messages to Google, with no access to tokens or tool execution. The order and confirmation decisions stay in code. Without a key or when parsing fails, Genie uses local rules. Set any local secrets in the shell environment before starting the project. GEMINI_MODEL overrides the default model. Live Gemini parsing remains unverified. The production smoke test checked guest authentication, the MCP handshake, all eight tool definitions and a cart shared between chat and MCP. Both SQLite and a local PostgreSQL server passed the integration suite. With model usage, results include returned usage metadata and leave monetary cost unknown. Do not commit secrets.
 
 ## Scope and credits
 

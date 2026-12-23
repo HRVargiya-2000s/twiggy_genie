@@ -51,4 +51,4 @@ Group invitation codes travel in the URL fragment and are submitted in the contr
 
 ## Environments
 
-Local Next.js rewrites public API requests to the loopback FastAPI service. The Vercel configuration targets the Python entry point under api/ and a separate Next.js build. A hosted database is required there. Deployment still needs a live routing check, an authenticated MCP handshake and a streaming test on the production URL.
+Local Next.js rewrites public API requests to the loopback FastAPI service. The Vercel configuration targets the Python entry point under api/ and a separate Next.js build. A hosted database is required there. Production uses Neon PostgreSQL. The public deployment passed an authenticated MCP handshake and a streamed chat request. Both clients returned the same cart total.
