@@ -174,3 +174,49 @@ test("signup, logout and login", async () => {
       .error,
   );
 });
+test("alternative requires opt-in, preview and two distinct confirmations", async () => {
+  const { token } = await post("/api/eval/token", {
+    ...profile,
+    city: "Pune",
+    budget: 400,
+  });
+  const say = (message) => post("/api/chat", { message }, token);
+  assert.match(
+    await say("order 10 paneer biryanis for the office"),
+    /alternative/,
+  );
+  assert.equal((await post("/api/view_cart", {}, token)).total, 0);
+  assert.match(await say("yes"), /Place this order/);
+  assert.match(await say("yes"), /Extra confirmation/);
+  assert.match(await say("yes"), /Order placed/);
+});
+test("explicit meal limits survive a quantity edit", async () => {
+  const { token } = await connect(),
+    say = (message) => post("/api/chat", { message }, token);
+  assert.match(
+    await say("order something spicy under 300"),
+    /Place this order/,
+  );
+  assert.match(await say("make it 10"), /limit/);
+  assert.equal((await post("/api/view_cart", {}, token)).items[0].quantity, 1);
+});
+test("coordinates determine travel time and filters respect ETA", () => {
+  const s = state();
+  const { lat, lng } = restaurants[0];
+  s.profile = { ...profile, lat, lng };
+  const menu = run(s, "get_menu", { restaurant_id: "R001", max_eta: 10 });
+  assert(menu.dishes.some((d) => d.id === "D0001" && d.eta_minutes === 10));
+  assert(menu.dishes.every((d) => d.eta_minutes <= 10));
+});
+test("a milder swap replaces the dish and keeps quantity", async () => {
+  const { token } = await connect(),
+    say = (message) => post("/api/chat", { message }, token);
+  await say("order paneer");
+  await say("make it two");
+  const before = await post("/api/view_cart", {}, token);
+  await say("swap the paneer for something less spicy");
+  const after = await post("/api/view_cart", {}, token);
+  assert.equal(after.items.length, 1);
+  assert.equal(after.items[0].quantity, 2);
+  assert(after.items[0].spice_level < before.items[0].spice_level);
+});

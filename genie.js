@@ -99,6 +99,16 @@ export async function chat(row, message, emit) {
       await save(row);
     }
     if (/^(yes|yes please|confirm|haan|ha|haan ji)$/.test(t)) {
+      if (pending?.offer) {
+        check(
+          pending.until > Date.now(),
+          "Offer expired. Please search again.",
+        );
+        await call("add_to_cart", pending.offer);
+        row.state.constraints = pending.constraints;
+        await save(row);
+        return await review();
+      }
       if (!pending || pending.id !== row.state.preview?.confirmation_id)
         return "Which meal would you like to review first?";
       if (pending.extra && !pending.again) {
@@ -145,6 +155,8 @@ export async function chat(row, message, emit) {
         await call("add_to_cart", { dish_id: d.id, quantity: d.quantity });
       return await review();
     }
+    if (/^(hi|hello|hey|thank you|thanks|ok|okay|namaste)$/.test(t))
+      return "What would you like to eat?";
     const prior = cart.items.length ? row.state.constraints || {} : {};
     const qtyMatch = t.match(
       /\b(?:make it |for |order |add |^)(\d+|two|one|three|four|do|ek|teen)\b/,
@@ -153,7 +165,9 @@ export async function chat(row, message, emit) {
     const target =
       cart.items.find((d) => t.includes(d.name.toLowerCase().split(" ")[0])) ||
       (cart.items.length === 1 ? cart.items[0] : null);
-    const swap = /swap|replace|less spicy|milder/.test(t);
+    const swap =
+      /swap|replace/.test(t) ||
+      (cart.items.length > 0 && /less spicy|milder/.test(t));
     if (/^(make it|change quantity|remove|delete|double it)/.test(t) && !swap) {
       if (!target || (!qtyMatch && !/remove|delete|double/.test(t)))
         return "Which dish and quantity would you like?";
@@ -169,7 +183,7 @@ export async function chat(row, message, emit) {
         return (
           "That exceeds your ₹" +
           prior.limit +
-          " limit. Would you like a cheaper dish?"
+          " limit. Which cheaper dish would you like instead?"
         );
       const c = await call("add_to_cart", {
         dish_id: target.id,
@@ -300,7 +314,13 @@ export async function chat(row, message, emit) {
         query: t.includes("paneer") ? "paneer" : "chicken",
       });
       const dish = alt.restaurants.flatMap((r) => r.dishes)[0];
-      if (dish)
+      if (dish && !cart.items.length) {
+        row.state.pending = {
+          offer: { dish_id: dish.id, quantity: q },
+          until: Date.now() + 300000,
+          constraints: { limit, time, avoid, diet: filters.diet },
+        };
+        await save(row);
         return (
           "That biryani is unavailable in " +
           p.city +
@@ -312,8 +332,9 @@ export async function chat(row, message, emit) {
           q * dish.price +
           ". " +
           (q * dish.price > 2000 ? "This needs extra confirmation. " : "") +
-          "Would you like to request that dish instead?"
+          "Add this alternative to your cart?"
         );
+      }
     }
     if (!best)
       return (
