@@ -1,0 +1,123 @@
+import unittest
+
+from pydantic import ValidationError
+
+from .commerce import STAGES, Problem, current, dishes, restaurants, run
+
+
+class Checks(unittest.TestCase):
+    def setUp(self):
+        self.s = dict(
+            profile=dict(city="Bengaluru", diet="veg", allergens=[], budget=9000),
+            items={},
+            orders=[],
+        )
+
+    def call(self, name, t=0, **kwargs):
+        return run(self.s, name, kwargs, t)
+
+    def test_expiry_and_edits(self):
+        self.call("add_to_cart", dish_id="D0001")
+        cid = self.call("preview_order")["confirmation_id"]
+        with self.assertRaises(Problem):
+            self.call("place_order", 300000, confirmation_id=cid)
+        self.call("add_to_cart", dish_id="D0001")
+        with self.assertRaises(Problem):
+            self.call("place_order", 1, confirmation_id=cid)
+        with self.assertRaises(ValidationError):
+            self.call("place_order")
+
+    def test_large_order(self):
+        self.call("add_to_cart", dish_id="D0001", quantity=7)
+        cid = self.call("preview_order")["confirmation_id"]
+        with self.assertRaises(Problem):
+            self.call("place_order", confirmation_id=cid)
+        order = self.call("place_order", confirmation_id=cid, confirm_high_value=True)
+        self.assertEqual(
+            [current(order, t)["status"] for t in range(0, 150000, 30000)], STAGES
+        )
+        with self.assertRaises(Problem):
+            self.call("cancel_order", 60000, order_id=order["order_id"])
+
+    def test_allergy_and_diet(self):
+        p = self.s["profile"]
+        for diet, did in [("veg", "D0002"), ("jain", "D0001"), ("eggetarian", "D0002")]:
+            p.update(diet=diet)
+            with self.assertRaisesRegex(Problem, "Blocked"):
+                self.call("add_to_cart", dish_id=did)
+        for label in [
+            "peanut",
+            "tree_nut",
+            "egg",
+            "gluten",
+            "soy",
+            "dairy",
+            "shellfish",
+        ]:
+            d = next(
+                d
+                for d in dishes.values()
+                if label in d["allergens"]
+                and restaurants[d["restaurant_id"]]["is_open"]
+            )
+            p.update(
+                diet="nonveg",
+                city=restaurants[d["restaurant_id"]]["city"],
+                allergens=[label],
+            )
+            with self.assertRaisesRegex(Problem, "Blocked"):
+                self.call("add_to_cart", dish_id=d["id"])
+        self.assertFalse(self.s["items"])
+
+    def test_closed(self):
+        d = next(
+            d for d in dishes.values() if not restaurants[d["restaurant_id"]]["is_open"]
+        )
+        self.s["profile"]["city"] = restaurants[d["restaurant_id"]]["city"]
+        with self.assertRaisesRegex(Problem, "closed"):
+            self.call("add_to_cart", dish_id=d["id"])
+
+    def test_travel(self):
+        r = restaurants["R001"]
+        self.s["profile"].update(lat=r["lat"], lng=r["lng"])
+        ds = self.call("get_menu", restaurant_id="R001", max_eta=10)["dishes"]
+        self.assertTrue(any(d["id"] == "D0001" and d["eta_minutes"] == 10 for d in ds))
+        self.assertTrue(all(d["eta_minutes"] <= 10 for d in ds))
+
+
+class ModelAdapter(unittest.IsolatedAsyncioTestCase):
+    async def test_parser_and_offline_fallback(self):
+        import json
+        import os
+        from unittest.mock import AsyncMock, patch
+
+        import httpx
+
+        from .agent import interpret
+
+        events = []
+        data = dict(
+            query="dosa",
+            quantity=2,
+            max_price=400,
+            max_eta=None,
+            clarify=False,
+            exclude_allergens=["dairy"],
+        )
+        sample = {
+            "usageMetadata": {"promptTokenCount": 10},
+            "candidates": [{"content": {"parts": [{"text": json.dumps(data)}]}}],
+        }
+        response = httpx.Response(
+            200, json=sample, request=httpx.Request("POST", "https://example.org")
+        )
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "fixture"}),
+            patch.object(httpx.AsyncClient, "post", new_callable=AsyncMock) as post,
+        ):
+            post.return_value = response
+            self.assertEqual(await interpret("do dosa", events.append), data)
+            self.assertEqual(events[0]["usage"]["promptTokenCount"], 10)
+            post.side_effect = httpx.ReadTimeout("timeout")
+            self.assertEqual(await interpret("do dosa", events.append), {})
+            self.assertIn("notice", events[-1])

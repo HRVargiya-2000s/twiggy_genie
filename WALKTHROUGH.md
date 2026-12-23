@@ -3,10 +3,11 @@
 ## A five-minute demo
 
 1. Start with the default Bengaluru vegetarian guest. Say “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts.” Point out the search, cart and preview trace. The cart shows ₹272 for a Mysore Masala Dosa in the supplied catalogue.
-2. Say “make it two.” Two portions exceed the explicit limit. Review the unchanged cart, type “preview” and then “yes”. Watch the status change after 30 seconds. Cancel before the next 30 seconds elapse or wait two minutes for delivery.
+2. Say “make it two.” Two ₹272 portions exceed the explicit limit. Review the unchanged cart, type “preview” and then “yes”. Watch the status change after 30 seconds. Cancel before the next 30 seconds elapse or wait two minutes for delivery.
 3. Set Pune, vegetarian, ₹400. Ask for “order 10 paneer biryanis for the office.” Explain that no open Pune menu offers this biryani. If you accept the alternative, the first yes only adds it. Review the total and show the separate high-value confirmation. The orders are simulated.
 4. Open MCP Inspector using the README instructions. Create a fresh Bengaluru vegetarian token. Try adding D0002, then D0001. The first dish is chicken. Preview the second, change its quantity, and attempt placement with the old ID. Show the rejection.
-5. Run npm test and npm run eval. Open results.json and discuss a failed case.
+5. To show group ordering, open the invite in a second browser profile with the same city and an empty host cart. Add a dish under the host budget and show the item appearing without a refresh.
+6. Run npm test and npm run eval. Open results.json and discuss a failed case.
 
 ## Questions to practise
 

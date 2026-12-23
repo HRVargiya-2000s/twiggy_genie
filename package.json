@@ -1,29 +1,28 @@
 {
   "name": "twiggy",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Food ordering with authenticated Streamable HTTP MCP and Genie chat",
-  "main": "server.js",
   "scripts": {
-    "test": "node --test",
-    "start": "node server.js",
-    "eval": "node eval.js"
+    "test": "node scripts/check.mjs test",
+    "start": "node start.mjs",
+    "eval": "node scripts/check.mjs eval",
+    "build": "next build --webpack",
+    "dev": "node start.mjs dev"
   },
   "keywords": [],
   "author": "",
   "type": "module",
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "express": "^5.3.0",
-    "express-rate-limit": "^8.7.6",
-    "helmet": "^9.0.0",
-    "pg": "^8.23.1",
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.4",
     "prettier": "^3.10.3"
   },
   "engines": {
     "node": "24.x"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

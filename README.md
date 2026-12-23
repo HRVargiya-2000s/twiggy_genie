@@ -1,25 +1,39 @@
 # Twiggy Genie
 
-Order a simulated meal through a web chat or a remote MCP client. Both use the same eight tools and the same PostgreSQL-backed cart. The catalogue contains the supplied 120 restaurants and 3,000 dishes in six Indian cities. No payments or deliveries occur.
+Order a simulated meal through a web chat or a remote MCP client. The Next.js App Router interface talks to a Python FastAPI backend. The chat agent and remote clients share the same eight MCP tools and account state. The catalogue contains the supplied 120 restaurants and 3,000 dishes in six Indian cities. No payments or deliveries occur.
 
 [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md) · [Evaluation report](results.json) · [Dataset notes](data/README.md)
 
+![Twiggy Genie ordering screen](docs/desktop.png)
+
+[Mobile screenshot](docs/mobile.png)
+
 ## Run locally
 
-Use Node.js 24 and npm. From a terminal run
+Install Node.js 24, npm and Python 3.12. Run these commands in a terminal. On Windows, use `py -3.12` for the first Python command and `.venv\Scripts\python.exe` for the second.
 
 ```sh
 git clone https://github.com/HRVargiya-2000s/twiggy_genie.git
 cd twiggy_genie
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 npm ci
+npm run build
 npm start
 ```
 
-Open http://localhost:3000. The guest starts as a vegetarian in Bengaluru with a ₹500 default budget. Use **Edit delivery & preferences** to change it. **Sign in → Create an account** saves an independent profile. Guest orders do not transfer. Sessions last 24 hours and the browser stores the token in session storage.
+Open http://localhost:3000. For development, use `npm run dev` in place of build and start. Both launchers start Python on 127.0.0.1:8310 and Next.js on port 3000. The API reference is at http://localhost:3000/api/docs. The guest starts as a vegetarian in Bengaluru with a ₹500 default budget. Use **Edit delivery & preferences** to change it. **Sign in → Create an account** saves an independent profile. Guest orders do not transfer. Sessions last 24 hours and the browser stores the token in session storage.
 
 Try “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts.” Review the item, total and ETA. Type “yes” to order or edit the cart. Say “track my order” or “cancel my order”. Voice input fills the composer for review before sending. Voice output is optional. Speech support and provider privacy depend on your browser.
 
-Local storage uses embedded PostgreSQL via PGlite in `.localdb`. No external services are required. Set `DATABASE_URL` to use a PostgreSQL database with permission to create tables. The JSON catalogue loads directly at startup. IDs remain unchanged.
+Local storage uses SQLite in `twiggy.sqlite`. No external services are required. Set `DATABASE_URL` to use a PostgreSQL database with permission to create tables. The JSON catalogue loads directly at startup. IDs remain unchanged.
+
+## Try the features
+
+- Open **Browse menus** to see dishes that fit your profile. The same filters apply to search, cart edits and checkout.
+- Ask “suggest something spicy under ₹300” and follow up with “first one”. Suggestions use Indian time to prefer breakfast, lunch, snack or dinner options. “Kuch teekha 300 ke andar” and “haan” also work.
+- Choose **Start a group order → Create invite link**. Open the link in another browser or browser profile. Friends can contribute one item at a time from the same city. The link is valid for 30 minutes. The host can revoke it at any time. Both profiles, the host’s budget and the single-restaurant rule apply. Checkout stays with the host.
+- After placing an order, watch the status in the chat and cart. Ask for “my usual” with an empty cart to review the last non-cancelled order again.
 
 ## Connect a real MCP client
 
@@ -53,14 +67,14 @@ npm test
 npm run eval
 ```
 
-Tests start a real HTTP listener and official MCP SDK client. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use an isolated in-memory database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
+The suite includes six Python checks and nine integration tests. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
 
 | Local run | Result |
 | --- | ---: |
 | Requests passing first-turn checks | 35/40 (87.5%) |
 | Measured constraint violations | 0 |
 | Mean agent tool calls | 2.75 |
-| Mean local chat latency | 9.925 ms |
+| Mean local chat latency | 98.2 ms |
 | Model API cost | USD 0 |
 
 This run used local language rules with no Gemini key. Timing covers the chat round trip without UI pacing, excluding account creation and verification. The checks cover diet, profile allergens, explicit total limits, open restaurants, city and premature ordering. The score uses heuristics for expected dialogue, spice, ETA, cuisine and quantity. It does not estimate hidden-test performance. Separate tests cover follow-up confirmations and direct MCP calls.
@@ -69,9 +83,9 @@ Cases 5, 15 and 29 requested biryani in Pune or Delhi without an open matching r
 
 ## Vercel setup
 
-Import this repository as a Node.js project with the root directory unchanged. The public directory contains static assets. The API function and rewrites are in api/index.js and vercel.json. Connect a pooled PostgreSQL database such as Neon and supply DATABASE_URL or POSTGRES_URL in Vercel's private environment settings. Use a dedicated database. The server fails closed when a Vercel deployment has no database. Use Node 24. After deploying, check /health, create a test token and repeat the Inspector flow against the public URL. The judges must be able to reach the production endpoint without Vercel login.
+Deployment is pending. Import this repository as a Next.js project with the root directory unchanged. The Python ASGI function and rewrites are in api/index.py and vercel.json. Install Python dependencies from requirements.txt. The production build needs both runtimes. Connect a pooled PostgreSQL database such as Neon and supply DATABASE_URL or POSTGRES_URL in Vercel's private environment settings. Use a dedicated database. The server fails closed when a Vercel deployment has no database. Use Node 24. After deploying, check /health, create a test token and repeat the Inspector flow against the public URL. The judges must be able to reach the production endpoint without Vercel login.
 
-Optional GEMINI_API_KEY enables a Gemini 2.5 Flash structured intent parser. This sends search messages to Google, with no access to tokens or tool execution. The order and confirmation decisions stay in code. Without a key or when parsing fails, Genie uses local rules. Live Gemini parsing and hosted PostgreSQL have not been verified. With model usage, results include returned usage metadata and leave monetary cost unknown. Do not commit secrets.
+Optional GEMINI_API_KEY enables a Gemini 2.5 Flash structured intent parser. This sends search messages to Google, with no access to tokens or tool execution. The order and confirmation decisions stay in code. Without a key or when parsing fails, Genie uses local rules. Set any local secrets in the shell environment before starting the project. GEMINI_MODEL overrides the default model. Live Gemini parsing, hosted PostgreSQL and Vercel routing have not been verified. Both SQLite and a local PostgreSQL server passed the integration suite. With model usage, results include returned usage metadata and leave monetary cost unknown. Do not commit secrets.
 
 ## Scope and credits
 

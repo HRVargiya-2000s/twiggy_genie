@@ -3,3 +3,10 @@ node_modules/
 .vercel/
 .localdb/
 *.log
+
+.next/
+.venv/
+__pycache__/
+*.sqlite*
+.pytest_cache/
+.ruff_cache/

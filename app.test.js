@@ -1,27 +1,23 @@
-import { test, before, after } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { run, status, restaurants, dishById, specs } from "./commerce.js";
-import { app } from "./server.js";
-import { once } from "node:events";
-process.env.TEST_DB = "1";
-delete process.env.DATABASE_URL;
-delete process.env.POSTGRES_URL;
-delete process.env.GEMINI_API_KEY;
+const url = process.env.BASE_URL;
 const profile = { city: "Bengaluru", diet: "veg", allergens: [], budget: 500 };
-const state = () => ({ profile, items: [], orders: [] });
-let server, url;
 const clients = [];
-before(async () => {
-  server = app.listen(0);
-  await once(server, "listening");
-  url = "http://127.0.0.1:" + server.address().port;
-});
 after(async () => {
   for (const c of clients) await c.close();
-  server.close();
 });
+const required = [
+  "search_restaurants",
+  "get_menu",
+  "add_to_cart",
+  "view_cart",
+  "preview_order",
+  "place_order",
+  "track_order",
+  "cancel_order",
+];
 async function post(path, body, token) {
   const r = await fetch(url + path, {
     method: "POST",
@@ -40,8 +36,8 @@ async function post(path, body, token) {
       .join("");
   return r.json();
 }
-async function connect() {
-  const { token } = await post("/api/eval/token", profile);
+async function connect(settings = profile) {
+  const { token } = await post("/api/eval/token", settings);
   const c = new Client({ name: "twiggy-test", version: "1.0.0" });
   await c.connect(
     new StreamableHTTPClientTransport(new URL(url + "/mcp"), {
@@ -57,7 +53,7 @@ test("Streamable HTTP contract, auth, isolation, replay and cancellation", async
   const { c, call } = await connect(),
     other = (await connect()).call;
   const { tools } = await c.listTools();
-  assert.deepEqual(tools.map((x) => x.name).sort(), Object.keys(specs).sort());
+  assert.deepEqual(tools.map((x) => x.name).sort(), required.sort());
   assert(tools.every((x) => x.inputSchema && x.outputSchema));
   const result = await call("search_restaurants");
   assert(!JSON.stringify(result).includes("IMPORTANT"));
@@ -85,68 +81,6 @@ test("Streamable HTTP contract, auth, isolation, replay and cancellation", async
     "CANCELLED",
   );
 });
-test("expired, invalidated and missing previews", () => {
-  const s = state();
-  run(s, "add_to_cart", { dish_id: "D0001" });
-  const { confirmation_id } = run(s, "preview_order", {}, 0);
-  assert.throws(() => run(s, "place_order", { confirmation_id }, 300000));
-  run(s, "add_to_cart", { dish_id: "D0001" });
-  assert.throws(() => run(s, "place_order", { confirmation_id }, 1));
-  assert.throws(() => run(s, "place_order", {}));
-});
-test("diet, allergen and closure enforced on direct cart calls", () => {
-  const ds = [...dishById.values()];
-  for (const [p, d] of [
-    [profile, ds[1]],
-    [{ ...profile, diet: "jain" }, ds[0]],
-    [{ ...profile, diet: "eggetarian" }, ds[1]],
-    [
-      { ...profile, allergens: ["peanuts"] },
-      ds.find(
-        (d) =>
-          d.allergens.includes("peanut") &&
-          d.veg_type === "veg" &&
-          restaurants.some(
-            (r) =>
-              r.id === d.restaurant_id && r.city === profile.city && r.is_open,
-          ),
-      ),
-    ],
-    [
-      profile,
-      ds.find((d) =>
-        restaurants.some(
-          (r) =>
-            r.id === d.restaurant_id && r.city === profile.city && !r.is_open,
-        ),
-      ),
-    ],
-  ]) {
-    assert(d);
-    assert.throws(
-      () => run({ ...state(), profile: p }, "add_to_cart", { dish_id: d.id }),
-      /Blocked|closed/,
-    );
-  }
-});
-test("large orders require extra consent and simulate all five stages", () => {
-  const s = state();
-  s.profile = { ...profile, budget: 9000 };
-  run(s, "add_to_cart", { dish_id: "D0001", quantity: 7 });
-  const { confirmation_id } = run(s, "preview_order", {}, 0);
-  assert.throws(() => run(s, "place_order", { confirmation_id }, 1), /Extra/);
-  const o = run(
-    s,
-    "place_order",
-    { confirmation_id, confirm_high_value: true },
-    1,
-  );
-  assert.deepEqual(
-    [1, 30001, 60001, 90001, 120001].map((t) => status(o, t)),
-    ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"],
-  );
-  assert.throws(() => run(s, "cancel_order", { order_id: o.order_id }, 60001));
-});
 test("chat requires separate yes turns", async () => {
   const { token } = await connect(),
     say = (message) => post("/api/chat", { message }, token);
@@ -160,7 +94,7 @@ test("chat requires separate yes turns", async () => {
 test("signup, logout and login", async () => {
   const body = {
     ...profile,
-    email: "sample@example.org",
+    email: "sample" + Date.now() + "@example.org",
     password: "test-login-123",
     address: "Centre",
   };
@@ -168,10 +102,17 @@ test("signup, logout and login", async () => {
   assert(token);
   await post("/api/logout", {}, token);
   assert((await post("/api/view_cart", {}, token)).error);
-  assert((await post("/api/login", body)).token);
   assert(
-    (await post("/api/login", { ...body, password: "incorrect-password" }))
-      .error,
+    (await post("/api/login", { email: body.email, password: body.password }))
+      .token,
+  );
+  assert(
+    (
+      await post("/api/login", {
+        email: body.email,
+        password: "incorrect-password",
+      })
+    ).error,
   );
 });
 test("alternative requires opt-in, preview and two distinct confirmations", async () => {
@@ -200,14 +141,6 @@ test("explicit meal limits survive a quantity edit", async () => {
   assert.match(await say("make it 10"), /limit/);
   assert.equal((await post("/api/view_cart", {}, token)).items[0].quantity, 1);
 });
-test("coordinates determine travel time and filters respect ETA", () => {
-  const s = state();
-  const { lat, lng } = restaurants[0];
-  s.profile = { ...profile, lat, lng };
-  const menu = run(s, "get_menu", { restaurant_id: "R001", max_eta: 10 });
-  assert(menu.dishes.some((d) => d.id === "D0001" && d.eta_minutes === 10));
-  assert(menu.dishes.every((d) => d.eta_minutes <= 10));
-});
 test("a milder swap replaces the dish and keeps quantity", async () => {
   const { token } = await connect(),
     say = (message) => post("/api/chat", { message }, token);
@@ -219,4 +152,52 @@ test("a milder swap replaces the dish and keeps quantity", async () => {
   assert.equal(after.items.length, 1);
   assert.equal(after.items[0].quantity, 2);
   assert(after.items[0].spice_level < before.items[0].spice_level);
+});
+test("invite grants add-only access, invalidates the host preview and supports revocation", async () => {
+  const a = await connect({ ...profile, budget: 800 }),
+    b = await connect();
+  await a.call("add_to_cart", { dish_id: "D0001" });
+  const { confirmation_id } = (await a.call("preview_order")).structuredContent;
+  const { code } = await post("/api/share", {}, a.token);
+  const add = () =>
+    post("/api/contribute", { code, dish_id: "D0005", quantity: 1 }, b.token);
+  const result = await add();
+  assert(result.added, JSON.stringify(result));
+  assert((await a.call("place_order", { confirmation_id })).isError);
+  await fetch(url + "/api/share", {
+    method: "DELETE",
+    headers: { Authorization: "Bearer " + a.token },
+  });
+  assert((await add()).error);
+});
+test("a numeric selection uses the last suggestions and waits for confirmation", async () => {
+  const { token } = await connect();
+  const say = (message) => post("/api/chat", { message }, token);
+  const choices = await say("suggest something spicy under 300");
+  assert.match(choices, /My picks/);
+  assert.match(await say("first one"), /Reply yes/);
+  const cart = await post("/api/view_cart", {}, token);
+  assert(choices.includes(cart.items[0].name));
+  assert(cart.total <= 300);
+  assert(
+    (
+      await post(
+        "/api/add_to_cart",
+        { dish_id: cart.items[0].id, quantity: 10 },
+        token,
+      )
+    ).error,
+  );
+});
+test("a contribution cannot exceed the host budget", async () => {
+  const a = await connect(),
+    b = await connect();
+  const { code } = await post("/api/share", {}, a.token);
+  const result = await post(
+    "/api/contribute",
+    { code, dish_id: "D0001", quantity: 2 },
+    b.token,
+  );
+  assert.match(result.error, /budget/);
+  assert.equal((await a.call("view_cart")).structuredContent.total, 0);
 });

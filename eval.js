@@ -1,18 +1,7 @@
 import intents from "./data/intents.json" with { type: "json" };
 import { writeFileSync } from "node:fs";
-import { once } from "node:events";
-import { restaurants } from "./commerce.js";
-process.env.TEST_DB = "1";
-if (!process.env.BASE_URL) {
-  delete process.env.DATABASE_URL;
-  delete process.env.POSTGRES_URL;
-}
-const server = process.env.BASE_URL
-  ? null
-  : (await import("./server.js")).app.listen(0);
-if (server) await once(server, "listening");
-const base =
-  process.env.BASE_URL || "http://127.0.0.1:" + server.address().port;
+import restaurants from "./data/restaurants.json" with { type: "json" };
+const base = process.env.BASE_URL;
 const rows = [];
 for (const { id, text, profile, expect } of intents) {
   let token,
@@ -99,7 +88,7 @@ const metrics = {
   avgMs: mean("ms"),
   modelCostUSD:
     rows.some((x) => x.usage) ||
-    process.env.BASE_URL ||
+    !process.env.TWIGGY_TEST ||
     process.env.GEMINI_API_KEY
       ? null
       : 0,
@@ -107,4 +96,3 @@ const metrics = {
 };
 console.log(metrics);
 writeFileSync("results.json", JSON.stringify({ metrics, rows }, null, 2));
-server?.close();

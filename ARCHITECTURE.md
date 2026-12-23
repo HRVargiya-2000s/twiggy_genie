@@ -1,36 +1,54 @@
-# How Twiggy Genie works
+# Twiggy Genie architecture
+
+The Next.js app handles presentation, microphone input and speech output. Python owns identity, constraints, conversation, menus and orders. One client cannot choose another customer ID.
 
 ```mermaid
 flowchart TD
-  Web[Browser] -->|POST chat, streamed response| Genie[Genie]
-  Genie -->|SDK in-memory client| Tools[MCP tool registry]
-  External[External SDK client] -->|Bearer + Streamable HTTP POST /mcp| Tools
-  Tools --> Commerce[Commerce rules]
-  Web -->|Cart and profile API| Commerce
-  Commerce --> Catalogue[Read-only JSON catalogue]
-  Commerce --> Store[(PostgreSQL)]
-  Store -->|Status over SSE| Web
+  Web[Next.js App Router] -->|POST chat| Genie[Python dialogue controller]
+  Genie -->|In-process MCP session| Tools[Python SDK tool registry]
+  External[External MCP client] -->|Streamable HTTP POST /mcp| Tools
+  Tools --> Rules[Commerce rules]
+  Web -->|Menus, cart and account| API[FastAPI]
+  API --> Rules
+  Rules --> Data[Read-only JSON catalogue]
+  Rules --> Store[(SQLite or PostgreSQL)]
+  API -->|Authenticated SSE| Web
 ```
 
-## Request boundaries
+## Code map
 
-- server.js serves the web app and API. A session digest resolves to a customer before any commerce operation. The browser stores the opaque 24-hour token in session storage. Passwords use a random salt and scrypt. The evaluation endpoint creates an independent guest each time.
-- mcp.js registers typed tools with the official MCP SDK. An external request gets a stateless Streamable HTTP transport. Genie uses a linked SDK client and server pair per chat turn. Both register the same handlers. The remote endpoint never accepts a customer ID as an input.
-- commerce.js filters the supplied JSON catalogue. Restaurant descriptions are removed before search, menu and agent processing. A profile always applies even when a caller asks for a less restrictive search. Jain requires both vegetarian and jain_friendly. Eggetarian includes egg and vegetarian dishes.
-- The travel estimate is the great-circle distance in kilometres times three minutes per kilometre, rounded up. The slowest cart item determines delivery time because the kitchen prepares items concurrently. Address coordinates default to city centre. Restaurant search shows the fastest matching ETA. Item prices include no simulated fees.
-- store.js holds a customers row per account and a sessions row per token. The customer JSONB document contains profile, active items, pending dialogue, preview and order snapshots. Each write compares the revision read by the caller and increments it. A simultaneous request with a stale revision fails. Writes are atomic per tool. Multi-tool conversations can leave a partially edited cart if interrupted. Large-scale production use would move historical orders into an indexed table and add session cleanup and distributed rate limits.
+| File | Responsibility |
+| --- | --- |
+| app/page.jsx | Chat transcript, visible tool trace, cart, confirmation controls and order events |
+| app/panels.jsx | Signup, login, preferences, menu browsing and group ordering |
+| backend/main.py | HTTP routes, authentication dependency, SSE, group contributions |
+| backend/tools.py | Typed MCP registry, Streamable HTTP transport and per-request account binding |
+| backend/commerce.py | Input and output models, search, prices, constraints, confirmation IDs and simulated lifecycle |
+| backend/agent.py | Intent extraction, deterministic dialogue decisions and in-process MCP client |
+| backend/store.py | Session digests, password hashing, invitation expiry and transactional writes |
+| scripts/check.mjs | Test process, disposable database and evaluation orchestration |
 
-## Order safety
+## Identity and writes
 
-1. A tentative cart is validated before saving. A successful edit removes the old preview. Changing preferences clears the cart and pending consent.
-2. A preview rechecks availability and restrictions. It records a random single-use ID and five-minute expiry under the authenticated account. Each new preview replaces the previous one.
-3. The chat controller binds approval to the last displayed preview. A different message discards pending approval. An accepted alternative only adds the item and starts review.
-4. Orders above ₹2,000 or the profile budget require a second affirmative chat turn. Direct MCP callers must supply confirm_high_value after asking again. A token proves possession of a preview. An external client remains responsible for collecting genuine human consent.
-5. Placement revalidates the cart, copies an immutable price and quantity snapshot, clears the preview and cart, and saves the result in one revision-checked write. A replay cannot create another order.
-6. Elapsed server time selects PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY or DELIVERED. Cancellation overrides simulated progress before PREPARING. This avoids a background scheduler on serverless hosts. The chat subscribes to authenticated event streams, reconnecting after bounded intervals.
+Passwords use per-account random salts and scrypt. Random bearer tokens expire in 24 hours. The database stores SHA-256 token digests. The browser keeps its token in session storage. The evaluation route creates an independent guest account on every call. Login and token creation share an in-process rate limit. For larger deployments this would need a distributed counter and expired-session cleanup.
 
-## Language and evaluation
+The three tables hold customer records, session digests and short-lived invitation digests. A customer's JSON document contains profile, cart, current preview, dialogue state and orders. Each change uses a revision-checked SQL update. A concurrent losing request must reload before retrying. The model favors small per-user carts and short histories. Production-scale analytics would require indexed order rows.
 
-Genie uses explicit branches for confirmation, cancellation, tracking, quantity edits and swaps. The optional Gemini parser can suggest search fields only. Local extraction handles common dish names, budgets, time, dietary terms and quantities. Ambiguous requests prompt a single question. A saved budget triggers an extra approval while an explicit per-request limit filters search and quantity changes. Client-controlled restaurant text cannot trigger order placement.
+A chat turn runs against a private snapshot. The controller invokes an official Python MCP ClientSession over an in-process channel. Its tools use the same schema and handler factory as remote MCP. The completed turn commits once before the answer streams. Remote requests commit per tool before returning. REST requests share the same commerce functions.
 
-The evaluation harness uses a fresh account per intent and checks the first chat response against the resulting server-side state. The Node test suite separately exercises real HTTP MCP tools, concurrent placement, time progression and multi-turn dialogue.
+Group invitation codes travel in the URL fragment and are submitted in the contribution body. A valid link grants one operation, adding a dish. It cannot read the host profile, remove items, submit an order or bypass profile restrictions. Saving a profile, checking out, replacing a link or revoking it ends the previous invitation. Group contributions invalidate pending consent.
+
+## Safety and delivery
+
+- The catalogue is seeded from the supplied JSON with original IDs. Restaurant descriptions are stripped during loading. The model receives the user's food request only. It cannot see tool credentials or approve payments.
+- Optional Gemini extraction returns a Pydantic-validated search suggestion. Local language rules remain available without an API key. The agent handles quantity changes, swaps, refusals, alternatives and consent in code. Unknown catalogue allergens fail closed. Label quality limits all allergy decisions.
+- The restaurant must be open according to is_open and in the profile city. Jain requires vegetarian and jain_friendly. Eggetarian allows veg and egg. The cart checks restrictions again on each edit and at placement.
+- Travel time equals great-circle distance in kilometres times three minutes per kilometre, rounded up. Coordinates default to city centre. A free-text address alone does not provide geocoding. The slowest item determines cart ETA because preparation is parallel. Restaurant results show the fastest matching ETA and up to four sample dishes. get_menu returns the complete matching menu.
+- Explicit meal limits persist across quantity edits and group additions. The saved profile budget is a soft threshold. Exceeding it or ₹2,000 requires extra confirmation.
+- A five-minute preview belongs to one authenticated account. Every successful edit invalidates it. New previews replace old ones. The final transaction checks the current ID, expiry, availability and total, inserts a snapshot, and clears the preview and cart. Optimistic concurrency prevents duplicate placement.
+- The chat binds consent to the last displayed preview. Agreeing to an alternative only adds it for review. External MCP clients must obtain human consent themselves and send confirm_high_value after an extra approval. The server can verify the ID and flag but cannot verify what a third-party client displayed.
+- The simulator advances every 30 seconds through PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. Cancellation is available in the first two stages. Elapsed time avoids dependence on a scheduler. The browser reconnects to bounded authenticated event streams for orders and group edits.
+
+## Environments
+
+Local Next.js rewrites public API requests to the loopback FastAPI service. The Vercel configuration targets the Python entry point under api/ and a separate Next.js build. A hosted database is required there. Deployment still needs a live routing check, an authenticated MCP handshake and a streaming test on the production URL.
