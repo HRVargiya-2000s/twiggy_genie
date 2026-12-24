@@ -200,3 +200,35 @@ class ModelAdapter(unittest.IsolatedAsyncioTestCase):
             )
             self.assertNotIn("fixture-identity", str(events))
             self.assertEqual(events[0]["usage"]["total_tokens"], 45)
+
+    async def test_quick_filters_are_read_only_and_need_no_cuisine(self):
+        from unittest.mock import patch
+
+        from .agent import turn
+
+        for message in ("Show options under ₹300", "Show food within 30 minutes"):
+            state = {
+                "profile": {
+                    "city": "Bengaluru",
+                    "diet": "veg",
+                    "allergens": [],
+                    "budget": 500,
+                },
+                "items": {},
+                "orders": [],
+            }
+
+            async def call(name, state=state, **kwargs):
+                self.assertIn(name, ("view_cart", "search_restaurants"))
+                return run(
+                    state, name, {k: v for k, v in kwargs.items() if v is not None}
+                )
+
+            with patch(
+                "backend.agent.interpret", return_value={"clarify": True}
+            ) as model:
+                answer = await turn(state, message, call, lambda e: None)
+                model.assert_not_called()
+            self.assertIn("My picks", answer)
+            self.assertTrue(state["pending"]["picks"])
+            self.assertFalse(state["items"])

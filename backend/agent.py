@@ -522,7 +522,12 @@ async def turn(s, message, call, emit, oidc=None):
         return "I kept your cart unchanged. What would you like instead?"
     if t in ("hi", "hello", "hey", "thanks", "ok", "namaste", "thank you"):
         return "What would you like to eat?"
-    ai = await interpret(t, emit, oidc)
+    # A specific list request can be answered without inventing a cuisine or asking for one.
+    list_request = re.fullmatch(
+        r"(?:show|find|list)(?: me)? (?:food|options|meals|dishes|suggestions) (?:under|within|below|up to) ₹?\d+(?: (?:min|mins|minutes))?",
+        t,
+    )
+    ai = {} if list_request else await interpret(t, emit, oidc)
     if re.search(r"\b(?:under|below|within|budget)\s*₹?0\b", t):
         return "No meal is available for ₹0. What is your budget?"
     q = target["quantity"] if swap else q if quantity else ai.get("quantity", 1)
