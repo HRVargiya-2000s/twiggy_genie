@@ -3,6 +3,7 @@
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from time import perf_counter
 
 import httpx
@@ -48,12 +49,22 @@ INSTRUCTION = (
 )
 
 
-def gateway_token():
+def gateway_token(oidc=None):
     if os.getenv("TWIGGY_TEST"):
         return None
-    return os.getenv("AI_GATEWAY_API_KEY") or (
-        os.getenv("VERCEL_OIDC_TOKEN") if os.getenv("VERCEL") else None
-    )
+    if key := os.getenv("AI_GATEWAY_API_KEY"):
+        return key
+    if not os.getenv("VERCEL"):
+        return None
+    # Runtime identity is request-scoped. Only the fixed Vercel gateway receives it.
+    if oidc:
+        return oidc
+    if path := os.getenv("VERCEL_OIDC_TOKEN_FILE"):
+        try:
+            return Path(path).read_text().strip()
+        except OSError:
+            pass
+    return os.getenv("VERCEL_OIDC_TOKEN")
 
 
 async def gateway_intent(token, message, emit):
@@ -96,11 +107,11 @@ async def gateway_intent(token, message, emit):
         return result.model_dump()
 
 
-async def interpret(message, emit):
+async def interpret(message, emit, oidc=None):
     key = os.getenv("GEMINI_API_KEY")
     try:
         if not key:
-            token = gateway_token()
+            token = gateway_token(oidc)
             if token:
                 return await gateway_intent(token, message, emit)
             emit({"notice": "Using local language rules."})
@@ -200,7 +211,7 @@ def exclusions(text):
     return normalize(avoid)
 
 
-async def chat(row, message, emit):
+async def chat(row, message, emit, oidc=None):
     error = None
     async with create_connected_server_and_client_session(
         registry(row, defer=True)
@@ -225,13 +236,13 @@ async def chat(row, message, emit):
             return result.structuredContent
 
         try:
-            return await turn(row.state, message, call, emit)
+            return await turn(row.state, message, call, emit, oidc)
         except Problem as exc:
             error = exc
     raise error
 
 
-async def turn(s, message, call, emit):
+async def turn(s, message, call, emit, oidc=None):
     async def review():
         v = await call("preview_order")
         s["pending"] = {
@@ -387,7 +398,7 @@ async def turn(s, message, call, emit):
         return "I kept your cart unchanged. What would you like instead?"
     if t in ("hi", "hello", "hey", "thanks", "ok", "namaste", "thank you"):
         return "What would you like to eat?"
-    ai = await interpret(t, emit)
+    ai = await interpret(t, emit, oidc)
     if re.search(r"\b(?:under|below|within|budget)\s*₹?0\b", t):
         return "No meal is available for ₹0. What is your budget?"
     q = target["quantity"] if swap else q if quantity else ai.get("quantity", 1)

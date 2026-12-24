@@ -25,6 +25,7 @@ export function Account({ initial, member, profile, close, refresh }) {
     const data = Object.fromEntries(new FormData(e.currentTarget));
     if (mode !== "login") {
       data.budget = Number(data.budget);
+      data.demo_branches = data.demo_branches === "true";
       data.allergens = data.allergens
         .split(",")
         .map((a) => a.trim())
@@ -165,6 +166,20 @@ export function Account({ initial, member, profile, close, refresh }) {
             <small>
               Labels cover peanut, tree nut, dairy, egg, gluten, soy and
               shellfish. Other allergens block ordering.
+            </small>
+            <label>
+              Restaurant catalog
+              <select
+                name="demo_branches"
+                defaultValue={String(profile.demo_branches ?? false)}
+              >
+                <option value="false">Original restaurants</option>
+                <option value="true">Include simulated branches</option>
+              </select>
+            </label>
+            <small>
+              Demo branches copy open menus into cities missing that cuisine.
+              They appear with a Demo label.
             </small>
             {mode === "profile" && (
               <small>Saving clears the cart and ends group sharing.</small>

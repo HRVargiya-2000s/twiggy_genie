@@ -27,6 +27,7 @@ from .commerce import (
     restaurants,
     run,
     safe,
+    visible,
 )
 from .tools import Remote, bearer
 
@@ -124,7 +125,7 @@ def logout(req: Request, row=account_dependency):
 
 
 @app.get("/api/me")
-def me(row=account_dependency):
+def me(req: Request, row=account_dependency):
     s = row.state
     return {
         "profile": s["profile"],
@@ -132,7 +133,8 @@ def me(row=account_dependency):
         "orders": [current(o, now()) for o in s["orders"][:10]],
         "sharing": bool(s.get("group")),
         "model": "Gemini"
-        if os.getenv("GEMINI_API_KEY") or gateway_token()
+        if os.getenv("GEMINI_API_KEY")
+        or gateway_token(req.headers.get("x-vercel-oidc-token"))
         else "Local",
     }
 
@@ -185,7 +187,10 @@ def contribute(body: Contribution, row=account_dependency):
     check(owner and owner.uid != row.uid, "Invite invalid, expired or owned by you.")
     d = dishes.get(body.dish_id)
     p = row.state["profile"]
-    check(d and safe(d, p["diet"], p["allergens"]), "Blocked by your profile.")
+    check(
+        d and visible(p, d["restaurant_id"]) and safe(d, p["diet"], p["allergens"]),
+        "Blocked by your profile.",
+    )
     check(
         restaurants[d["restaurant_id"]]["city"] == p["city"],
         "Use the same city as your host.",
@@ -236,13 +241,18 @@ async def events(req: Request, row=account_dependency):
 
 
 @app.post("/api/chat", dependencies=[Depends(throttle)])
-async def converse(body: Chat, row=account_dependency):
+async def converse(req: Request, body: Chat, row=account_dependency):
     async def generate():
         queue = asyncio.Queue()
 
         async def reply():
             try:
-                answer = await chat(row, body.message, queue.put_nowait)
+                answer = await chat(
+                    row,
+                    body.message,
+                    queue.put_nowait,
+                    req.headers.get("x-vercel-oidc-token"),
+                )
                 await run_in_threadpool(row.save)
                 for word in answer.split(" "):
                     await queue.put({"delta": word + " "})

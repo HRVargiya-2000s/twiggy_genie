@@ -34,6 +34,42 @@ centres = {
     "Chennai": (13.0827, 80.2707),
     "Pune": (18.5204, 73.8567),
 }
+
+
+def build_demo_branches():
+    """Mirror the first open menu for each missing cuisine only in opt-in mode."""
+    originals = tuple(r for r in restaurants.values() if r["is_open"])
+    for city, (lat, lng) in centres.items():
+        available = {r["cuisine"] for r in originals if r["city"] == city}
+        for template in originals:
+            cuisine = template["cuisine"]
+            if cuisine in available:
+                continue
+            available.add(cuisine)
+            rid = f"SIM-{city}-{template['id']}"
+            restaurants[rid] = {
+                **template,
+                "id": rid,
+                "name": f"Demo · {city} {cuisine}",
+                "city": city,
+                "lat": lat,
+                "lng": lng,
+            }
+            menus[rid] = []
+            for source in menus[template["id"]]:
+                did = f"{rid}-{source['id']}"
+                item = {**source, "id": did, "restaurant_id": rid}
+                dishes[did] = item
+                menus[rid].append(item)
+
+
+build_demo_branches()
+
+
+def visible(profile, rid):
+    return not rid.startswith("SIM-") or profile.get("demo_branches", False)
+
+
 Diet = Literal["veg", "nonveg", "jain", "eggetarian"]
 STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 
@@ -65,6 +101,7 @@ class Model(BaseModel):
 
 
 class Profile(Model):
+    demo_branches: bool = False
     city: Literal["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"]
     diet: Diet
     allergens: list[str] = Field(default_factory=list, max_length=30)
@@ -314,7 +351,8 @@ def search(p, f):
     for rid, r in restaurants.items():
         single = isinstance(f, MenuRequest)
         if (
-            r["city"] != p["city"]
+            not visible(p, rid)
+            or r["city"] != p["city"]
             or (single and rid != f.restaurant_id)
             or (not single and f.open_only and not r["is_open"])
             or f.cuisine.lower() not in r["cuisine"].lower()
@@ -364,7 +402,7 @@ def summary(p, items, constraints=None):
         d = dishes[did]
         r = restaurants[d["restaurant_id"]]
         check(
-            r["city"] == p["city"] and r["is_open"],
+            visible(p, r["id"]) and r["city"] == p["city"] and r["is_open"],
             "Restaurant closed or outside your city.",
         )
         check(

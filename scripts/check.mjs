@@ -46,7 +46,13 @@ try {
   await execute(
     process.execPath,
     testing
-      ? ["--test", "app.test.js", "client.test.js", "mcp.test.js"]
+      ? [
+          "--test",
+          "app.test.js",
+          "client.test.js",
+          "mcp.test.js",
+          "demo.test.js",
+        ]
       : mcp
         ? ["--test", "mcp.test.js"]
         : ["eval.js"],

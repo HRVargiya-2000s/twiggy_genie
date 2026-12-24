@@ -315,6 +315,11 @@ export default function Home() {
                 {m.tools?.length > 0 && (
                   <details className="trace">
                     <summary>
+                      {m.tools.some((e) => e.model)
+                        ? "Gemini · "
+                        : m.tools.some((e) => e.notice)
+                          ? "Local · "
+                          : ""}
                       {m.tools.filter((e) => e.tool).length} MCP calls ·{" "}
                       {m.tools.reduce((n, e) => n + (e.elapsed_ms || 0), 0)} ms{" "}
                       {m.tools.some((e) => e.tool && !e.success) &&
@@ -409,7 +414,10 @@ export default function Home() {
               </button>
             </div>
           </form>
-          <small>Simulated orders · Nothing is charged or delivered</small>
+          <small>
+            {p?.demo_branches ? "Demo branches enabled" : "Simulated orders"} ·
+            Nothing is charged or delivered
+          </small>
         </section>
         <aside>
           <h2>
