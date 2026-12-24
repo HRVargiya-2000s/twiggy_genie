@@ -38,6 +38,12 @@ A chat turn runs against a private snapshot. The controller invokes an official 
 
 Group invitation codes travel in the URL fragment and are submitted in the contribution body. A valid link grants one operation, adding a dish. It cannot read the host profile, remove items, submit an order or bypass profile restrictions. Saving a profile, checking out, replacing a link or revoking it ends the previous invitation. Group contributions invalidate pending consent.
 
+## MCP client behavior
+
+Native clients can omit Origin. Browser requests with an Origin must match the serving host. Each tool advertises input and output schemas and read-only or write annotations. On success, clients receive the same data as structured content and JSON text. Chat traces expose only tool names, elapsed time, outcome and a short summary. They omit tokens, confirmation IDs and raw catalogue text.
+
+A request_id on an edit protects against ambiguous network retries. It is recorded with the cart in the same revision-checked write. Duplicate IDs among the last 100 successful edits are rejected. A client can read the cart to resolve the outcome. A search does not change cart policy. The add operation merges explicit constraints into the cart, preserving the tighter price, time and diet limits and combining allergen exclusions.
+
 ## Safety and delivery
 
 - The catalogue is seeded from the supplied JSON with original IDs. Restaurant descriptions are stripped during loading. The model receives the user's food request only. It cannot see tool credentials or approve payments.
@@ -45,7 +51,7 @@ Group invitation codes travel in the URL fragment and are submitted in the contr
 - The restaurant must be open according to is_open and in the profile city. Jain requires vegetarian and jain_friendly. Eggetarian allows veg and egg. The cart checks restrictions again on each edit and at placement.
 - Travel time equals great-circle distance in kilometres times three minutes per kilometre, rounded up. Coordinates default to city centre. A free-text address alone does not provide geocoding. The slowest item determines cart ETA because preparation is parallel. Restaurant results show the fastest matching ETA and up to four sample dishes. get_menu returns the complete matching menu.
 - Explicit meal limits persist across quantity edits and group additions. The saved profile budget is a soft threshold. Exceeding it or ₹2,000 requires extra confirmation.
-- A five-minute preview belongs to one authenticated account. Every successful edit invalidates it. New previews replace old ones. The final transaction checks the current ID, expiry, availability and total, inserts a snapshot, and clears the preview and cart. Optimistic concurrency prevents duplicate placement.
+- A five-minute preview belongs to one authenticated account. Every successful edit and an explicit decline in chat invalidate it. Checkout rebuilds the cart and compares the full quote, including servings, prices and ETA, with the saved preview. New previews replace old ones. The final transaction checks the current ID, expiry, availability and total, inserts a snapshot, and clears the preview and cart. Optimistic concurrency prevents duplicate placement.
 - The chat binds consent to the last displayed preview. Agreeing to an alternative only adds it for review. External MCP clients must obtain human consent themselves and send confirm_high_value after an extra approval. The server can verify the ID and flag but cannot verify what a third-party client displayed.
 - The simulator advances every 30 seconds through PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. Cancellation is available in the first two stages. Elapsed time avoids dependence on a scheduler. The browser reconnects to bounded authenticated event streams for orders and group edits.
 

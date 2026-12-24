@@ -26,14 +26,14 @@ menus = {
     rid: [d for d in dishes.values() if d["restaurant_id"] == rid]
     for rid in restaurants
 }
-centres = dict(
-    Bengaluru=(12.9716, 77.5946),
-    Mumbai=(19.076, 72.8777),
-    Delhi=(28.6139, 77.209),
-    Hyderabad=(17.385, 78.4867),
-    Chennai=(13.0827, 80.2707),
-    Pune=(18.5204, 73.8567),
-)
+centres = {
+    "Bengaluru": (12.9716, 77.5946),
+    "Mumbai": (19.076, 72.8777),
+    "Delhi": (28.6139, 77.209),
+    "Hyderabad": (17.385, 78.4867),
+    "Chennai": (13.0827, 80.2707),
+    "Pune": (18.5204, 73.8567),
+}
 Diet = Literal["veg", "nonveg", "jain", "eggetarian"]
 STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 
@@ -87,7 +87,18 @@ class Filters(Model):
     diet: Diet = "nonveg"
     exclude_allergens: list[str] = Field(default_factory=list, max_length=30)
     min_rating: float = Field(0, ge=0, le=5)
-    max_price: float = Field(1000000, ge=0)
+    max_price: float = Field(1000000, ge=0, description="Maximum rupees per serving.")
+    quantity: int = Field(
+        1,
+        ge=1,
+        le=100,
+        description="Servings used with max_total. Search never edits a cart.",
+    )
+    max_total: int | None = Field(
+        None,
+        ge=0,
+        description="Rupee ceiling for the requested servings of a single dish.",
+    )
     max_eta: float = Field(1000000, ge=0)
     min_spice: int = Field(0, ge=0, le=5)
     max_spice: int = Field(5, ge=0, le=5)
@@ -99,15 +110,44 @@ class MenuRequest(Filters):
 
 
 class Edit(Model):
-    dish_id: str
+    dish_id: str = Field(
+        description="Use the exact dish id returned by a menu or search, e.g. D0001."
+    )
+    request_id: str | None = Field(
+        None,
+        min_length=1,
+        max_length=96,
+        description="Optional unique edit identifier. Reuse for retries to prevent duplicate additions.",
+    )
+    max_total: int | None = Field(
+        None,
+        ge=1,
+        description="Hard cap on the entire cart in rupees, retained until empty.",
+    )
+    max_eta: int | None = Field(
+        None, ge=1, description="Maximum delivery minutes for the whole cart."
+    )
+    exclude_allergens: list[str] = Field(
+        default_factory=list,
+        max_length=30,
+        description="Additional exclusions for this cart. Never overrides profile allergies.",
+    )
+    diet: Diet | None = Field(None, description="Additional restriction for this cart.")
     quantity: int = Field(1, ge=0, le=100, strict=True)
     mode: Literal["add", "set"] = "add"
     replace_dish_id: str | None = None
 
 
 class Confirm(Model):
-    confirmation_id: str = Field(min_length=1)
-    confirm_high_value: bool = Field(False, strict=True)
+    confirmation_id: str = Field(
+        min_length=1,
+        description="Single-use ID from the latest preview of this exact cart. Expires in five minutes.",
+    )
+    confirm_high_value: bool = Field(
+        False,
+        strict=True,
+        description="True only after the user confirms the exact total a second time when required.",
+    )
 
 
 class Track(Model):
@@ -170,11 +210,15 @@ class Cart(Model):
     eta_minutes: int
     over_budget: bool
     requires_extra_confirmation: bool
+    budget: int | None = None
+    max_total: int | None = None
+    max_eta: int | None = None
+    confirmation_reasons: list[str] = Field(default_factory=list)
 
 
 class Preview(Cart):
     confirmation_id: str
-    expires_at: int
+    expires_at: int = Field(description="Expiry as Unix milliseconds.")
 
 
 class Order(Cart):
@@ -189,7 +233,7 @@ TOOLS = {
     "search_restaurants": (
         Filters,
         Results,
-        "Search local safe dishes. Prices in rupees per item and ETA in minutes. Open only by default.",
+        "Find open restaurants in the authenticated city with up to four matching dishes each. Profile restrictions always apply. Use get_menu for all matches. ETA in minutes.",
     ),
     "get_menu": (MenuRequest, Menu, "List safe dishes by local restaurant ID."),
     "add_to_cart": (
@@ -197,7 +241,11 @@ TOOLS = {
         Cart,
         "Add a dish. Use mode set for quantity edits, zero to remove or replace_dish_id to swap.",
     ),
-    "view_cart": (Model, Cart, "Show current cart and full total."),
+    "view_cart": (
+        Model,
+        Cart,
+        "Read cart quantities, rupee total, ETA, budget, hard limits and confirmation reasons.",
+    ),
     "preview_order": (
         Model,
         Preview,
@@ -223,17 +271,17 @@ def travel(p, r):
     return math.ceil(12742 * math.asin(math.sqrt(min(h, 1))) * 3)
 
 
-aliases = dict(
-    milk="dairy",
-    groundnut="peanut",
-    cashew="tree_nut",
-    almond="tree_nut",
-    walnut="tree_nut",
-    wheat="gluten",
-    shrimp="shellfish",
-    prawn="shellfish",
-    soya="soy",
-)
+aliases = {
+    "milk": "dairy",
+    "groundnut": "peanut",
+    "cashew": "tree_nut",
+    "almond": "tree_nut",
+    "walnut": "tree_nut",
+    "wheat": "gluten",
+    "shrimp": "shellfish",
+    "prawn": "shellfish",
+    "soya": "soy",
+}
 known = {"dairy", "tree_nut", "gluten", "peanut", "soy", "egg", "shellfish"}
 
 
@@ -286,6 +334,7 @@ def search(p, f):
             if (
                 eta > f.max_eta
                 or d["price"] > f.max_price
+                or (f.max_total is not None and d["price"] * f.quantity > f.max_total)
                 or not f.min_spice <= d["spice_level"] <= f.max_spice
             ):
                 continue
@@ -296,7 +345,7 @@ def search(p, f):
                 rows.append(dict(d, eta_minutes=eta))
         rows.sort(key=lambda d: (-d["rating"], d["price"]))
         if single:
-            return dict(restaurant=r, dishes=rows)
+            return {"restaurant": r, "dishes": rows}
         if rows:
             matches.append(
                 dict(
@@ -304,10 +353,11 @@ def search(p, f):
                 )
             )
     check(not isinstance(f, MenuRequest), "No matching local restaurant.")
-    return dict(restaurants=sorted(matches, key=lambda r: -r["rating"]))
+    return {"restaurants": sorted(matches, key=lambda r: -r["rating"])}
 
 
-def summary(p, items):
+def summary(p, items, constraints=None):
+    constraints = constraints or {}
     lines = []
     restaurant = ""
     for did, n in items.items():
@@ -328,14 +378,25 @@ def summary(p, items):
         restaurant = r["name"]
         lines.append(dict(d, quantity=n, eta_minutes=d["prep_minutes"] + travel(p, r)))
     total = sum(d["quantity"] * d["price"] for d in lines)
-    return dict(
-        items=lines,
-        restaurant_name=restaurant,
-        total=total,
-        eta_minutes=max((d["eta_minutes"] for d in lines), default=0),
-        over_budget=total > p["budget"],
-        requires_extra_confirmation=total > min(2000, p["budget"]),
-    )
+    return {
+        "items": lines,
+        "restaurant_name": restaurant,
+        "total": total,
+        "eta_minutes": max((d["eta_minutes"] for d in lines), default=0),
+        "budget": p["budget"],
+        "max_total": constraints.get("limit"),
+        "max_eta": constraints.get("time"),
+        "confirmation_reasons": [
+            reason
+            for reason, limit in [
+                ("ABOVE_PROFILE_BUDGET", p["budget"]),
+                ("ABOVE_2000", 2000),
+            ]
+            if total > limit
+        ],
+        "over_budget": total > p["budget"],
+        "requires_extra_confirmation": total > min(2000, p["budget"]),
+    }
 
 
 def current(o, t):
@@ -370,6 +431,28 @@ def enforce_request(cart, constraints):
         )
 
 
+def merge_constraints(previous, *, limit=None, time=None, diet=None, avoid=()):
+    """A client can tighten an active cart but cannot weaken earlier restrictions."""
+
+    def tighter(a, b):
+        return min(a, b) if a is not None and b is not None else a or b
+
+    diets = [None, "nonveg", "eggetarian", "veg", "jain"]
+    return {
+        "limit": tighter(previous.get("limit"), limit),
+        "time": tighter(previous.get("time"), time),
+        "diet": max(previous.get("diet"), diet, key=diets.index),
+        "avoid": sorted(set(previous.get("avoid", [])) | set(avoid)),
+    }
+
+
+def checked_cart(s):
+    constraints = s.get("constraints", {})
+    cart = summary(s["profile"], s["items"], constraints)
+    enforce_request(cart, constraints)
+    return cart
+
+
 def run(s, name, args, t=None):
     check(name in TOOLS, "Unknown tool.")
     f = TOOLS[name][0].model_validate(args)
@@ -378,8 +461,25 @@ def run(s, name, args, t=None):
     if name in ("search_restaurants", "get_menu"):
         return search(p, f)
     if name == "add_to_cart":
+        if f.request_id:
+            check(
+                f.request_id not in s.get("recent_edits", []),
+                "Duplicate edit. Check view_cart before sending a new request.",
+            )
+        constraints = merge_constraints(
+            s.get("constraints", {}),
+            limit=f.max_total,
+            time=f.max_eta,
+            diet=f.diet,
+            avoid=f.exclude_allergens,
+        )
         items = s["items"].copy()
         check(f.dish_id in dishes, "Unknown dish.")
+        if f.quantity == 0:
+            check(
+                not f.replace_dish_id and f.dish_id in items,
+                "Choose an existing dish to remove.",
+            )
         if f.replace_dish_id:
             check(f.replace_dish_id in items, "Item to swap missing.")
             del items[f.replace_dish_id]
@@ -388,21 +488,33 @@ def run(s, name, args, t=None):
             n = f.quantity + (old if f.mode == "add" else 0)
             check(n <= 100, "Maximum quantity is 100.")
             items[f.dish_id] = n
-        cart = summary(p, items)
-        enforce_request(cart, s.get("constraints", {}))
+        cart = summary(p, items, constraints if items else {})
+        enforce_request(cart, constraints)
+        s["constraints"] = constraints
+        if f.request_id:
+            s["recent_edits"] = (s.get("recent_edits", []) + [f.request_id])[-100:]
         s.update(items=items, preview=None, pending=None)
         if not items:
             s.pop("constraints", None)
         return cart
     if name == "view_cart":
-        return summary(p, s["items"])
+        return checked_cart(s)
     if name == "preview_order":
-        cart = summary(p, s["items"])
+        cart = checked_cart(s)
         check(cart["items"], "Your cart is empty.")
         s.update(
-            preview=dict(confirmation_id=key(), expires_at=t + 300000), pending=None
+            preview={
+                "confirmation_id": key(),
+                "expires_at": t + 300000,
+                "quoted_cart": cart,
+            },
+            pending=None,
         )
-        return dict(cart, **s["preview"])
+        return dict(
+            cart,
+            confirmation_id=s["preview"]["confirmation_id"],
+            expires_at=s["preview"]["expires_at"],
+        )
     if name == "place_order":
         preview = s.get("preview")
         check(
@@ -411,7 +523,11 @@ def run(s, name, args, t=None):
             and t < preview["expires_at"],
             "Preview expired or invalid. Review your cart again.",
         )
-        cart = summary(p, s["items"])
+        cart = checked_cart(s)
+        check(
+            cart["items"] and cart == preview.get("quoted_cart"),
+            "The order details changed. Request a new preview.",
+        )
         check(
             not cart["requires_extra_confirmation"] or f.confirm_high_value,
             "Extra confirmation required for this total.",

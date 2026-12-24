@@ -78,7 +78,7 @@ def session(profile=None, email=None, password=None):
     with database() as q:
         if profile:
             uid, salt = key(), key()
-            state = dict(profile=profile, items={}, orders=[])
+            state = {"profile": profile, "items": {}, "orders": []}
             secret = password_hash(password, salt) if email else None
             created = q(
                 "INSERT INTO genie_users(uid,email,salt,secret,state) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",

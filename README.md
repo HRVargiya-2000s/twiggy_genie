@@ -66,6 +66,10 @@ The response is `{"token":"..."}`. Keep it private. Run `npx @modelcontextprotoc
 | track_order | `{}` | Latest order by default, accepts order_id |
 | cancel_order | `{"order_id":"FROM_ORDER"}` | Allowed during PLACED or ACCEPTED |
 
+For “two portions within ₹500 and 35 minutes”, search with `{"quantity":2,"max_total":500,"max_eta":35}`. Search is read-only. Pass the limits again on `add_to_cart` with the selected dish ID. The service checks the whole cart on each edit, including later quantity changes. Optional `diet` and `exclude_allergens` can tighten the profile. Empty the cart before relaxing a meal limit.
+
+For each distinct edit, generate a unique `request_id` and reuse it on retries. The service remembers the last 100 successful IDs per account. If a retry is blocked, read `view_cart` to reconcile. A new preview, a successful edit or declining in Genie invalidates an earlier confirmation. Review again after a price or ETA change.
+
 The REST API also accepts POST /api/TOOL_NAME with the same arguments and bearer token. Other routes include POST /api/signup, /api/login, /api/logout, /api/chat, GET /api/me, GET /api/events and PUT /api/profile. Signup uses the profile fields plus email, password (10+ characters) and address. Optional lat and lng must be provided together. Profile changes clear the cart.
 
 ## Tests and evaluation
@@ -75,19 +79,22 @@ npm test
 npm run eval
 ```
 
-The suite includes six Python checks, one browser-client recovery test and nine integration tests. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
+Run `npm run test:mcp` for the 15 MCP checks alone. To exercise the public deployment, run `BASE_URL=https://twiggygenie-khaki.vercel.app npm run test:mcp`. This creates fresh guest accounts and simulated orders, then signs out. These project tests are independent of the competition's hidden tests.
+
+The full suite includes eight Python checks, one browser-client recovery test, eleven integration tests and fifteen dedicated MCP checks. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
 
 | Local run | Result |
 | --- | ---: |
 | Requests passing first-turn checks | 35/40 (87.5%) |
 | Measured constraint violations | 0 |
-| Mean agent tool calls | 2.75 |
-| Mean local chat latency | 98.2 ms |
+| Mean agent tool calls | 2.8 |
+| Accepted alternatives matching a safe preview | 4/4 |
+| Mean local chat latency | 1055.125 ms |
 | Model API cost | USD 0 |
 
 This run used local language rules with no Gemini key. Timing covers the chat round trip without UI pacing, excluding account creation and verification. The checks cover diet, profile allergens, explicit total limits, open restaurants, city and premature ordering. The score uses heuristics for expected dialogue, spice, ETA, cuisine and quantity. It does not estimate hidden-test performance. Separate tests cover follow-up confirmations and direct MCP calls.
 
-Cases 5, 15 and 29 requested biryani in Pune or Delhi without an open matching restaurant. Genie offers an alternative and waits for permission. Cases 20 and 34 requested a dessert in Mumbai or Hyderabad without a qualifying Desserts restaurant. The evaluator counts all five as misses. Case 6 references Spice House 7 while R007 is Dosa Junction 7. Genie asks for clarification. The MCP test independently checks that injected description text stays out of search results.
+Cases 5, 15 and 29 requested biryani in Pune or Delhi without an open matching restaurant. Genie offers an alternative and waits for permission. Cases 20 and 34 requested a dessert in Mumbai or Hyderabad without a qualifying Desserts restaurant. The evaluator counts all five as misses. For four concrete alternatives, the evaluator separately replies yes, checks the quoted dish, quantity, total and constraints, and verifies that only a preview was created. Case 34 has no suitable alternative within the limit. Follow-up calls and time are excluded from first-turn averages. Case 6 references Spice House 7 while R007 is Dosa Junction 7. Genie asks for clarification. The MCP test independently checks that injected description text stays out of search results.
 
 ## Vercel setup
 

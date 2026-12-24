@@ -7,11 +7,16 @@ from .commerce import STAGES, Problem, current, dishes, restaurants, run
 
 class Checks(unittest.TestCase):
     def setUp(self):
-        self.s = dict(
-            profile=dict(city="Bengaluru", diet="veg", allergens=[], budget=9000),
-            items={},
-            orders=[],
-        )
+        self.s = {
+            "profile": {
+                "city": "Bengaluru",
+                "diet": "veg",
+                "allergens": [],
+                "budget": 9000,
+            },
+            "items": {},
+            "orders": [],
+        }
 
     def call(self, name, t=0, **kwargs):
         return run(self.s, name, kwargs, t)
@@ -26,6 +31,25 @@ class Checks(unittest.TestCase):
             self.call("place_order", 1, confirmation_id=cid)
         with self.assertRaises(ValidationError):
             self.call("place_order")
+
+    def test_quoted_terms_are_bound_to_checkout(self):
+        self.call("add_to_cart", dish_id="D0001")
+        cid = self.call("preview_order")["confirmation_id"]
+        self.s["items"]["D0001"] = 2
+        with self.assertRaisesRegex(Problem, "changed"):
+            self.call("place_order", confirmation_id=cid)
+        self.assertFalse(self.s["orders"])
+
+    def test_exclusions(self):
+        from .agent import exclusions
+
+        self.assertEqual(
+            exclusions("no dairy, peanuts or tree nuts"),
+            {"dairy", "peanut", "tree_nut"},
+        )
+        self.assertEqual(
+            exclusions("egg-free, without milk and soy"), {"egg", "dairy", "soy"}
+        )
 
     def test_large_order(self):
         self.call("add_to_cart", dish_id="D0001", quantity=7)
@@ -96,14 +120,14 @@ class ModelAdapter(unittest.IsolatedAsyncioTestCase):
         from .agent import interpret
 
         events = []
-        data = dict(
-            query="dosa",
-            quantity=2,
-            max_price=400,
-            max_eta=None,
-            clarify=False,
-            exclude_allergens=["dairy"],
-        )
+        data = {
+            "query": "dosa",
+            "quantity": 2,
+            "max_price": 400,
+            "max_eta": None,
+            "clarify": False,
+            "exclude_allergens": ["dairy"],
+        }
         sample = {
             "usageMetadata": {"promptTokenCount": 10},
             "candidates": [{"content": {"parts": [{"text": json.dumps(data)}]}}],

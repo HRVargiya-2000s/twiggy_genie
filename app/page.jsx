@@ -148,9 +148,7 @@ export default function Home() {
       tools = [];
     try {
       await stream(await api("chat", { message: text }), (e) => {
-        if (e.tool)
-          tools.push((e.success ? "✓ " : "× ") + e.tool.replaceAll("_", " "));
-        if (e.notice) tools.push(e.notice);
+        if (e.tool || e.notice) tools.push(e);
         reply += e.delta || e.error || "";
         const next = { id, text: reply, tools: [...tools] };
         setMessages((old) => old.map((m) => (m.id === id ? next : m)));
@@ -315,7 +313,24 @@ export default function Home() {
             {messages.map((m, i) => (
               <div key={i} className={m.user ? "outgoing" : "incoming"}>
                 {m.tools?.length > 0 && (
-                  <div className="trace">{m.tools.join(" · ")}</div>
+                  <details className="trace">
+                    <summary>
+                      {m.tools.filter((e) => e.tool).length} MCP calls ·{" "}
+                      {m.tools.reduce((n, e) => n + (e.elapsed_ms || 0), 0)} ms{" "}
+                      {m.tools.some((e) => e.tool && !e.success) &&
+                        "· Request blocked"}
+                    </summary>
+                    {m.tools.map((e, i) => (
+                      <div key={i}>
+                        {e.notice || (
+                          <>
+                            {e.success ? "✓" : "×"} <b>{e.tool}</b> ·{" "}
+                            {e.summary} · {e.elapsed_ms} ms
+                          </>
+                        )}
+                      </div>
+                    ))}
+                  </details>
                 )}
                 <div className={m.user ? "user" : "reply"}>
                   {m.text || "Checking…"}
@@ -409,12 +424,29 @@ export default function Home() {
           ) : (
             <>
               <b>{cart.restaurant_name}</b>
+              {(cart.max_total || cart.max_eta) && (
+                <small>
+                  {[
+                    cart.max_total && "Up to ₹" + cart.max_total,
+                    cart.max_eta && "Within " + cart.max_eta + " min",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              )}
               {lines.map((d) => (
                 <div className="line" key={d.id}>
                   <div>
                     {d.name}
                     <small>
-                      ₹{d.price * d.quantity} · {d.eta_minutes} min
+                      ₹{d.price * d.quantity} · {d.eta_minutes} min ·{" "}
+                      {d.veg_type} · Spice {d.spice_level}/5
+                      {d.allergens?.length > 0 && (
+                        <>
+                          <br />
+                          Contains {d.allergens.join(", ")}
+                        </>
+                      )}
                     </small>
                   </div>
                   <button
@@ -434,6 +466,16 @@ export default function Home() {
                   </button>
                 </div>
               ))}
+              {cart.requires_extra_confirmation && (
+                <small>Extra confirmation required before ordering.</small>
+              )}
+              <button
+                className="clear"
+                disabled={busy}
+                onClick={() => send("clear my cart")}
+              >
+                Clear cart
+              </button>
             </>
           )}
           {o && (

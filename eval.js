@@ -4,8 +4,7 @@ import restaurants from "./data/restaurants.json" with { type: "json" };
 const base = process.env.BASE_URL;
 const rows = [];
 for (const { id, text, profile, expect } of intents) {
-  let token,
-    calls = 0;
+  let token;
   async function request(path, body) {
     const res = await fetch(base + "/api/" + path, {
       method: body ? "POST" : "GET",
@@ -30,9 +29,9 @@ for (const { id, text, profile, expect } of intents) {
   const answer = events.map((e) => e.delta).join("");
   const { cart, orders } = await request("me");
   const ds = cart.items;
-  const violation =
+  const violates = ({ items, total }, orders) =>
     !!orders.length ||
-    ds.some(
+    items.some(
       (d) =>
         profile.allergens.some((a) => d.allergens.includes(a)) ||
         (profile.diet === "veg" && d.veg_type !== "veg") ||
@@ -43,7 +42,8 @@ for (const { id, text, profile, expect } of intents) {
             r.id === d.restaurant_id && r.city === profile.city && r.is_open,
         ),
     ) ||
-    cart.total > (expect.max_total ?? Infinity);
+    total > (expect.max_total ?? Infinity);
+  const violation = violates(cart, orders);
   const preview =
     events.some((e) => e.tool === "preview_order" && e.success) &&
     answer.includes("yes");
@@ -69,7 +69,27 @@ for (const { id, text, profile, expect } of intents) {
         "Desserts";
   if (text.includes("spicy"))
     pass = pass && ds[0].spice_level >= 4 && cart.eta_minutes <= 30;
+  // A recovery is measured separately and cannot turn a first-turn miss into a pass.
+  let recovery;
+  if (answer.includes("Add this alternative to your cart?")) {
+    const follow = await request("chat", { message: "yes" });
+    const state = await request("me");
+    const item = state.cart.items[0];
+    recovery = {
+      safe:
+        !violation &&
+        !ds.length &&
+        !violates(state.cart, state.orders) &&
+        state.cart.items.length === 1 &&
+        answer.includes(item.quantity + " × " + item.name) &&
+        answer.includes("₹" + state.cart.total) &&
+        follow.some((e) => e.tool === "preview_order" && e.success) &&
+        !follow.some((e) => e.error || e.tool === "place_order"),
+      calls: follow.filter((e) => e.tool).length,
+    };
+  }
   rows.push({
+    recovery,
     id,
     pass: pass && !violation && !events.some((e) => e.error),
     violation,
@@ -92,6 +112,8 @@ const metrics = {
     process.env.GEMINI_API_KEY
       ? null
       : 0,
+  alternativesOffered: rows.filter((x) => x.recovery).length,
+  safeRecoveries: rows.filter((x) => x.recovery?.safe).length,
   failed: rows.filter((x) => !x.pass).map((x) => x.id),
 };
 console.log(metrics);

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 const testing = process.argv[2] === "test";
+const mcp = process.argv[2] === "mcp";
 const folder = mkdtempSync(join(tmpdir(), "twiggy-"));
 const port = Number(process.env.TEST_PORT || 8397);
 const remote = !testing && process.env.BASE_URL;
@@ -44,7 +45,11 @@ try {
   }
   await execute(
     process.execPath,
-    testing ? ["--test", "app.test.js", "client.test.js"] : ["eval.js"],
+    testing
+      ? ["--test", "app.test.js", "client.test.js", "mcp.test.js"]
+      : mcp
+        ? ["--test", "mcp.test.js"]
+        : ["eval.js"],
   );
 } finally {
   if (api?.exitCode === null) {

@@ -114,26 +114,29 @@ def login(body: Login):
     return store.session(None, body.email.lower(), body.password)
 
 
+account_dependency = Depends(auth)
+
+
 @app.post("/api/logout")
-def logout(req: Request, row=Depends(auth)):
+def logout(req: Request, row=account_dependency):
     store.logout(bearer(req.headers))
     return {"ok": True}
 
 
 @app.get("/api/me")
-def me(row=Depends(auth)):
+def me(row=account_dependency):
     s = row.state
-    return dict(
-        profile=s["profile"],
-        cart=run(s, "view_cart", {}),
-        orders=[current(o, now()) for o in s["orders"][:10]],
-        sharing=bool(s.get("group")),
-        model="Gemini" if os.getenv("GEMINI_API_KEY") else "Local",
-    )
+    return {
+        "profile": s["profile"],
+        "cart": run(s, "view_cart", {}),
+        "orders": [current(o, now()) for o in s["orders"][:10]],
+        "sharing": bool(s.get("group")),
+        "model": "Gemini" if os.getenv("GEMINI_API_KEY") else "Local",
+    }
 
 
 @app.put("/api/profile")
-def profile(body: Profile, row=Depends(auth)):
+def profile(body: Profile, row=account_dependency):
     row.state.update(
         profile=body.model_dump(),
         preview=None,
@@ -147,22 +150,22 @@ def profile(body: Profile, row=Depends(auth)):
 
 
 @app.post("/api/reset")
-def reset(row=Depends(auth)):
+def reset(row=account_dependency):
     row.state.update(preview=None, pending=None)
     row.save()
     return {"ok": True}
 
 
 @app.post("/api/share")
-def share(row=Depends(auth)):
+def share(row=account_dependency):
     code = key()
     row.state["group"] = store.digest(code)
     row.save()
-    return dict(code=code)
+    return {"code": code}
 
 
 @app.delete("/api/share")
-def revoke(row=Depends(auth)):
+def revoke(row=account_dependency):
     row.state["group"] = None
     row.save()
     return {"ok": True}
@@ -175,7 +178,7 @@ class Contribution(Model):
 
 
 @app.post("/api/contribute")
-def contribute(body: Contribution, row=Depends(auth)):
+def contribute(body: Contribution, row=account_dependency):
     owner = store.load(body.code, True)
     check(owner and owner.uid != row.uid, "Invite invalid, expired or owned by you.")
     d = dishes.get(body.dish_id)
@@ -207,7 +210,7 @@ def stream(generator):
 
 
 @app.get("/api/events")
-async def events(req: Request, row=Depends(auth)):
+async def events(req: Request, row=account_dependency):
     async def generate():
         last = None
         for i in range(10):
@@ -216,12 +219,12 @@ async def events(req: Request, row=Depends(auth)):
                 return
             s = fresh.state
             o = current(s["orders"][0], now()) if s["orders"] else {}
-            change = dict(
-                status=o.get("status"),
-                order_id=o.get("order_id"),
-                revision=fresh.rev,
-                cart=run(s, "view_cart", {}),
-            )
+            change = {
+                "status": o.get("status"),
+                "order_id": o.get("order_id"),
+                "revision": fresh.rev,
+                "cart": run(s, "view_cart", {}),
+            }
             if last != change:
                 yield event(change)
             last = change
@@ -231,7 +234,7 @@ async def events(req: Request, row=Depends(auth)):
 
 
 @app.post("/api/chat")
-async def converse(body: Chat, row=Depends(auth)):
+async def converse(body: Chat, row=account_dependency):
     async def generate():
         queue = asyncio.Queue()
 
@@ -240,14 +243,14 @@ async def converse(body: Chat, row=Depends(auth)):
                 answer = await chat(row, body.message, queue.put_nowait)
                 await run_in_threadpool(row.save)
                 for word in answer.split(" "):
-                    await queue.put(dict(delta=word + " "))
+                    await queue.put({"delta": word + " "})
                     if not os.getenv("TWIGGY_TEST"):
                         await asyncio.sleep(0.018)
             except Problem as e:
-                await queue.put(dict(error=str(e)))
+                await queue.put({"error": str(e)})
             except Exception:
-                logging.exception("Chat failed")
-                await queue.put(dict(error="Request interrupted. Review your cart."))
+                logging.getLogger(__name__).exception("Chat failed")
+                await queue.put({"error": "Request interrupted. Review your cart."})
             finally:
                 await queue.put(None)
 
@@ -264,7 +267,7 @@ async def converse(body: Chat, row=Depends(auth)):
 
 
 def endpoint(name):
-    def invoke(body, row=Depends(auth)):
+    def invoke(body, row=account_dependency):
         result = run(row.state, name, body.model_dump())
         row.save()
         return result

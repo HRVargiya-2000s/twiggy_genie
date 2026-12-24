@@ -201,3 +201,19 @@ test("a contribution cannot exceed the host budget", async () => {
   assert.match(result.error, /budget/);
   assert.equal((await a.call("view_cart")).structuredContent.total, 0);
 });
+test("declining in chat revokes an external preview", async () => {
+  const { call, token } = await connect();
+  await call("add_to_cart", { dish_id: "D0001" });
+  const { confirmation_id } = (await call("preview_order")).structuredContent;
+  await post("/api/chat", { message: "no thanks" }, token);
+  assert((await call("place_order", { confirmation_id })).isError);
+});
+test("an ambiguous edit asks once and never guesses a cart line", async () => {
+  const { call, token } = await connect();
+  for (const dish_id of ["D0003", "D0004"])
+    await call("add_to_cart", { dish_id });
+  const before = (await call("view_cart")).structuredContent;
+  const answer = await post("/api/chat", { message: "remove the upma" }, token);
+  assert.equal(answer.split("?").length, 2);
+  assert.deepEqual((await call("view_cart")).structuredContent, before);
+});

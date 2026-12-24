@@ -633,3 +633,16 @@ summary {
 article[role="alert"] h2 {
   justify-content: center;
 }
+.trace summary {
+  cursor: pointer;
+  color: #375742;
+}
+.trace[open] div {
+  padding-top: 4px;
+}
+aside button.clear {
+  background: transparent;
+  text-decoration: underline;
+  color: #834022;
+  padding: 6px 0;
+}

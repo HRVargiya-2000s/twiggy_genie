@@ -3,6 +3,7 @@
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from time import perf_counter
 
 import httpx
 from mcp.shared.memory import create_connected_server_and_client_session
@@ -14,6 +15,7 @@ from .commerce import (
     check,
     dishes,
     known,
+    merge_constraints,
     normalize,
     now,
     restaurants,
@@ -65,12 +67,12 @@ async def interpret(message, emit):
             )
             res.raise_for_status()
             data = res.json()
-            emit(dict(usage=data.get("usageMetadata", {})))
+            emit({"usage": data.get("usageMetadata", {})})
             return Intent.model_validate_json(
                 data["candidates"][0]["content"]["parts"][0]["text"]
             ).model_dump()
     except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError):
-        emit(dict(notice="Using local language rules."))
+        emit({"notice": "Using local language rules."})
         return {}
 
 
@@ -83,6 +85,52 @@ def match_int(pattern, text):
     return int(m[1]) if m else None
 
 
+def trace_summary(name, data):
+    """Allowlist presentation fields. Never serialize auth or confirmation data."""
+    if name == "search_restaurants":
+        return f"{len(data['restaurants'])} matching restaurants"
+    if "status" in data:
+        return data["status"].replace("_", " ").title()
+    if "items" in data:
+        n = sum(d["quantity"] for d in data["items"])
+        return f"{n} serving{'s' if n != 1 else ''} · ₹{data['total']}"
+    return "Done"
+
+
+def edit_target(items, text):
+    # Never treat a requested replacement dish as the target of the swap.
+    source = re.split(r" for | with | instead of ", text)[0]
+    words = set(re.findall(r"[a-z0-9]+", source))
+    matches = [
+        d
+        for d in items
+        if words.intersection(re.findall(r"[a-z0-9]+", d["name"].lower()))
+        or d["id"].lower() in words
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if len(items) == 1 and (
+        re.match(r"make it|double it|change quantity|less spicy|milder", text)
+        or re.search(r"\b(it|this|that)\b", source)
+    ):
+        return items[0]
+    return None
+
+
+def exclusions(text):
+    labels = sorted(known | set(aliases) | {"nut"}, key=len, reverse=True)
+    names = "|".join(a.replace("_", "[ _-]") for a in labels)
+    item = rf"(?:{names})s?\b"
+    avoid = set()
+    for m in re.finditer(
+        rf"\b(?:no|without(?: any)?|allergic to|avoid|exclude)\s+({item}(?:(?:\s*,\s*(?:and |or )?|\s+(?:and|or)\s+|\s*&\s*){item})*)",
+        text,
+    ):
+        avoid.update(re.findall(item, m[1]))
+    avoid.update(re.findall(rf"\b({item})[ -](?:free|allergy)", text))
+    return normalize(avoid)
+
+
 async def chat(row, message, emit):
     error = None
     async with create_connected_server_and_client_session(
@@ -90,10 +138,20 @@ async def chat(row, message, emit):
     ) as client:
 
         async def call(name, **args):
+            started = perf_counter()
             result = await client.call_tool(
                 name, {k: v for k, v in args.items() if v is not None}
             )
-            emit(dict(tool=name, success=not result.isError))
+            emit(
+                {
+                    "tool": name,
+                    "success": not result.isError,
+                    "elapsed_ms": round(1000 * (perf_counter() - started)),
+                    "summary": "Request blocked"
+                    if result.isError
+                    else trace_summary(name, result.structuredContent),
+                }
+            )
             check(not result.isError, result.content[0].text)
             return result.structuredContent
 
@@ -107,9 +165,11 @@ async def chat(row, message, emit):
 async def turn(s, message, call, emit):
     async def review():
         v = await call("preview_order")
-        s["pending"] = dict(
-            id=v["confirmation_id"], extra=v["requires_extra_confirmation"], again=False
-        )
+        s["pending"] = {
+            "id": v["confirmation_id"],
+            "extra": v["requires_extra_confirmation"],
+            "again": False,
+        }
         lines = ", ".join(f"{d['quantity']} × {d['name']}" for d in v["items"])
         warning = "This exceeds your saved budget. " if v["over_budget"] else ""
         return f"{lines} from {v['restaurant_name']} · ₹{v['total']} · {v['eta_minutes']} min. {warning}Place this order? Reply yes to confirm."
@@ -170,7 +230,17 @@ async def turn(s, message, call, emit):
             confirm_high_value=pending["again"],
         )
         return f"Order placed at {o['restaurant_name']}! Follow it in the order panel."
-    if t in ("no", "stop", "nahi", "cancel"):
+    if t in (
+        "no",
+        "stop",
+        "nahi",
+        "cancel",
+        "no thanks",
+        "no thank you",
+        "do not order",
+        "don't order",
+    ):
+        s["preview"] = None
         return "No new order placed. Your cart is unchanged."
     if re.fullmatch(r"cancel (?:my |the )?(?:last |latest )?order(?: please)?", t):
         o = await call("track_order")
@@ -185,6 +255,8 @@ async def turn(s, message, call, emit):
     if t in (
         "preview",
         "show cart",
+        "show my cart",
+        "view my cart",
         "checkout",
         "view cart",
         "place order",
@@ -192,7 +264,14 @@ async def turn(s, message, call, emit):
         "review order",
     ):
         return await review()
-    if re.search(r"usual|last order|reorder", t):
+    if t in ("clear cart", "empty cart", "clear my cart", "empty my cart"):
+        for item in items:
+            await call("add_to_cart", dish_id=item["id"], quantity=0)
+        return "Your cart is empty."
+    if re.fullmatch(
+        r"(?:order |get |repeat )?(?:my |the )?(?:usual|last order|reorder)(?: please)?",
+        t,
+    ):
         last = next((o for o in s["orders"] if o["status"] != "CANCELLED"), None)
         if not last or items:
             return "Which dish would you like to add?"
@@ -208,14 +287,7 @@ async def turn(s, message, call, emit):
     q = number(quantity[1]) if quantity else 1
     if q < 1 or q > 100:
         return "How many servings would you like, from 1 to 100?"
-    target = next(
-        (
-            d
-            for d in items
-            if any(w in t.split() for w in d["name"].lower().split() if len(w) > 3)
-        ),
-        items[0] if len(items) == 1 else None,
-    )
+    target = edit_target(items, t)
     swap = re.search("swap|replace", t) or (items and re.search("less spicy|milder", t))
     if re.match("make it|change quantity|remove|delete|double it", t) and not swap:
         if not target or not quantity and not re.search("remove|delete|double", t):
@@ -239,6 +311,11 @@ async def turn(s, message, call, emit):
         return await review() if updated["items"] else "Your cart is empty."
     if swap and not target:
         return "Which item should I replace?"
+    if swap and not re.search(r" for | with |less spicy|milder", t):
+        return "What would you like instead?"
+    if re.match(r"(do not|don’t|don't|never) (add|order|place|buy)", t):
+        s["preview"] = None
+        return "I kept your cart unchanged. What would you like instead?"
     if t in ("hi", "hello", "hey", "thanks", "ok", "namaste", "thank you"):
         return "What would you like to eat?"
     ai = await interpret(t, emit)
@@ -298,18 +375,12 @@ async def turn(s, message, call, emit):
         return "What dish or cuisine are you craving?"
     limit = limit or prior.get("limit")
     eta = eta or prior.get("time")
-    avoid = set(prior.get("avoid", [])) | set(ai.get("exclude_allergens", []))
-    for a in known | set(aliases) | {"nut"}:
-        label = a.replace("_", "[ -]")
-        if re.search(
-            r"(?:no |without |allergic to |avoid |without any )"
-            + label
-            + r"s?\b|\b"
-            + label
-            + r"[ -](?:free|allergy)",
-            t,
-        ):
-            avoid.add(a)
+    avoid = exclusions(t) | set(ai.get("exclude_allergens", []))
+    if re.search(
+        r"\b(?:no|avoid|without|allergic to) (?:sesame|mustard|lentils?|fish|celery|lupin|coconut)\b",
+        t,
+    ):
+        return "I can’t verify that allergen with this catalogue, so I can’t safely add a meal."
     diet = (
         "jain"
         if "jain" in t
@@ -317,18 +388,27 @@ async def turn(s, message, call, emit):
         if re.search(r"\bveg(?:etarian)?\b", t) and "non-veg" not in t
         else prior.get("diet")
     )
-    constraints = dict(limit=limit, time=eta, avoid=sorted(avoid), diet=diet)
-    remaining = cart["total"] - (target["quantity"] * target["price"] if swap else 0)
-    filters = dict(
-        query=query,
-        cuisine=cuisine,
-        min_spice=4 if hot else None,
-        max_spice=target["spice_level"] - 1 if swap and mild else 2 if mild else None,
-        max_eta=eta,
-        max_price=max(0, (limit - remaining) // q) if limit else None,
-        exclude_allergens=sorted(avoid),
-        diet=diet,
+    constraints = merge_constraints(
+        prior, limit=limit, time=eta, diet=diet, avoid=avoid
     )
+    limit, eta, diet, avoid = (
+        constraints[k] for k in ("limit", "time", "diet", "avoid")
+    )
+    remaining = cart["total"] - (target["quantity"] * target["price"] if swap else 0)
+    filters = {
+        "query": query,
+        "cuisine": cuisine,
+        "min_spice": 4 if hot else None,
+        "max_spice": target["spice_level"] - 1
+        if swap and mild
+        else 2
+        if mild
+        else None,
+        "max_eta": eta,
+        "max_price": max(0, (limit - remaining) // q) if limit else None,
+        "exclude_allergens": sorted(avoid),
+        "diet": diet,
+    }
     found = (await call("search_restaurants", **filters))["restaurants"]
     choices = [
         d
@@ -365,6 +445,22 @@ async def turn(s, message, call, emit):
 
     choices.sort(key=rank)
     if not choices:
+        if cuisine == "desserts" and not items and not exact:
+            alt = await call(
+                "search_restaurants", **dict(filters, cuisine="", query="")
+            )
+            snack = min(
+                (d for r in alt["restaurants"] for d in r["dishes"]),
+                key=lambda d: d["price"],
+                default=None,
+            )
+            if snack:
+                s["pending"] = {
+                    "offer": {"dish_id": snack["id"], "quantity": q},
+                    "until": now() + 300000,
+                    "constraints": constraints,
+                }
+                return f"No matching dessert in {p['city']}. A different option is {q} × {snack['name']} for ₹{snack['price'] * q}. Add this alternative to your cart?"
         if "biryani" in t and not items and not exact:
             alt = await call(
                 "search_restaurants",
@@ -380,11 +476,11 @@ async def turn(s, message, call, emit):
             )
             dish = next((d for r in alt["restaurants"] for d in r["dishes"]), None)
             if dish:
-                s["pending"] = dict(
-                    offer=dict(dish_id=dish["id"], quantity=q),
-                    until=now() + 300000,
-                    constraints=constraints,
-                )
+                s["pending"] = {
+                    "offer": {"dish_id": dish["id"], "quantity": q},
+                    "until": now() + 300000,
+                    "constraints": constraints,
+                }
                 cost = q * dish["price"]
                 extra = (
                     " This needs extra confirmation."
@@ -394,15 +490,18 @@ async def turn(s, message, call, emit):
                 return f"That biryani is unavailable in {p['city']}. {q} × {dish['name']} would cost ₹{cost}.{extra} Add this alternative to your cart?"
         return f"No safe match in {p['city']} for those preferences and availability. Would you like a different dish?"
     if (timed or re.search("show|find|options|what", t)) and not t.startswith("order"):
-        s["pending"] = dict(
-            picks=[d["id"] for d in choices[:3]],
-            constraints=constraints,
-            quantity=q,
-            until=now() + 300000,
-        )
+        s["pending"] = {
+            "picks": [d["id"] for d in choices[:3]],
+            "constraints": constraints,
+            "quantity": q,
+            "until": now() + 300000,
+        }
         return (
             "My picks · "
-            + ", ".join(f"{d['name']} ₹{d['price']}" for d in choices[:3])
+            + ", ".join(
+                f"{i}. {d['name']} ₹{d['price'] * q} ({d['eta_minutes']} min)"
+                for i, d in enumerate(choices[:3], 1)
+            )
             + ". Which would you like?"
         )
     best = choices[0]

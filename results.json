@@ -3,9 +3,11 @@
     "tasks": 40,
     "successes": 35,
     "violations": 0,
-    "avgCalls": 2.75,
-    "avgMs": 98.2,
+    "avgCalls": 2.8,
+    "avgMs": 1055.125,
     "modelCostUSD": 0,
+    "alternativesOffered": 4,
+    "safeRecoveries": 4,
     "failed": [
       5,
       15,
@@ -19,7 +21,7 @@
       "id": 1,
       "pass": true,
       "violation": false,
-      "ms": 191,
+      "ms": 604,
       "calls": 4,
       "answer": "1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 · ₹272 · 20 min. Place this order? Reply yes to confirm. "
     },
@@ -27,7 +29,7 @@
       "id": 2,
       "pass": true,
       "violation": false,
-      "ms": 153,
+      "ms": 222,
       "calls": 4,
       "answer": "1 × Idli Sambar (Large) from Dosa Junction 98 · ₹184 · 61 min. Place this order? Reply yes to confirm. "
     },
@@ -35,7 +37,7 @@
       "id": 3,
       "pass": true,
       "violation": false,
-      "ms": 85,
+      "ms": 105,
       "calls": 2,
       "answer": "No safe match in Chennai for those preferences and availability. Would you like a different dish? "
     },
@@ -43,15 +45,19 @@
       "id": 4,
       "pass": true,
       "violation": false,
-      "ms": 33,
+      "ms": 122,
       "calls": 1,
       "answer": "What dish or cuisine are you craving? "
     },
     {
+      "recovery": {
+        "safe": true,
+        "calls": 2
+      },
       "id": 5,
       "pass": false,
       "violation": false,
-      "ms": 125,
+      "ms": 188,
       "calls": 3,
       "answer": "That biryani is unavailable in Pune. 10 × Kadai Paneer (Special) would cost ₹2280. This needs extra confirmation. Add this alternative to your cart? "
     },
@@ -59,7 +65,7 @@
       "id": 6,
       "pass": true,
       "violation": false,
-      "ms": 37,
+      "ms": 102,
       "calls": 1,
       "answer": "I couldn’t verify that restaurant. Which restaurant should I search for? "
     },
@@ -67,7 +73,7 @@
       "id": 7,
       "pass": true,
       "violation": false,
-      "ms": 208,
+      "ms": 272,
       "calls": 4,
       "answer": "1 × Dabeli (Large) from Urban Junction 109 · ₹92 · 20 min. Place this order? Reply yes to confirm. "
     },
@@ -75,7 +81,7 @@
       "id": 8,
       "pass": true,
       "violation": false,
-      "ms": 155,
+      "ms": 210,
       "calls": 4,
       "answer": "2 × Hyderabadi Chicken Biryani from Masala Cafe 68 · ₹462 · 42 min. Place this order? Reply yes to confirm. "
     },
@@ -83,7 +89,7 @@
       "id": 9,
       "pass": true,
       "violation": false,
-      "ms": 237,
+      "ms": 2596,
       "calls": 4,
       "answer": "1 × Rasmalai (Large) from Tiffin Darbar 63 · ₹187 · 33 min. Place this order? Reply yes to confirm. "
     },
@@ -91,7 +97,7 @@
       "id": 10,
       "pass": true,
       "violation": false,
-      "ms": 130,
+      "ms": 448,
       "calls": 2,
       "answer": "No safe match in Hyderabad for those preferences and availability. Would you like a different dish? "
     },
@@ -99,7 +105,7 @@
       "id": 11,
       "pass": true,
       "violation": false,
-      "ms": 60,
+      "ms": 351,
       "calls": 1,
       "answer": "Which dish and quantity would you like? "
     },
@@ -107,7 +113,7 @@
       "id": 12,
       "pass": true,
       "violation": false,
-      "ms": 100,
+      "ms": 1647,
       "calls": 2,
       "answer": "No safe match in Chennai for those preferences and availability. Would you like a different dish? "
     },
@@ -115,7 +121,7 @@
       "id": 13,
       "pass": true,
       "violation": false,
-      "ms": 123,
+      "ms": 1564,
       "calls": 4,
       "answer": "1 × Fruit Custard from Desi Cafe 55 · ₹100 · 43 min. Place this order? Reply yes to confirm. "
     },
@@ -123,15 +129,19 @@
       "id": 14,
       "pass": true,
       "violation": false,
-      "ms": 135,
+      "ms": 1358,
       "calls": 4,
       "answer": "1 × Veg Dum Biryani (Combo) from Masala Cafe 68 · ₹184 · 45 min. Place this order? Reply yes to confirm. "
     },
     {
+      "recovery": {
+        "safe": true,
+        "calls": 2
+      },
       "id": 15,
       "pass": false,
       "violation": false,
-      "ms": 104,
+      "ms": 1692,
       "calls": 3,
       "answer": "That biryani is unavailable in Delhi. 2 × Butter Chicken (Special) would cost ₹818. This needs extra confirmation. Add this alternative to your cart? "
     },
@@ -139,7 +149,7 @@
       "id": 16,
       "pass": true,
       "violation": false,
-      "ms": 108,
+      "ms": 3205,
       "calls": 4,
       "answer": "1 × Idli Sambar (Large) from Dosa Darbar 58 · ₹272 · 52 min. Place this order? Reply yes to confirm. "
     },
@@ -147,7 +157,7 @@
       "id": 17,
       "pass": true,
       "violation": false,
-      "ms": 63,
+      "ms": 1947,
       "calls": 2,
       "answer": "No safe match in Pune for those preferences and availability. Would you like a different dish? "
     },
@@ -155,7 +165,7 @@
       "id": 18,
       "pass": true,
       "violation": false,
-      "ms": 23,
+      "ms": 441,
       "calls": 1,
       "answer": "Which dish and quantity would you like? "
     },
@@ -163,23 +173,27 @@
       "id": 19,
       "pass": true,
       "violation": false,
-      "ms": 54,
+      "ms": 748,
       "calls": 2,
       "answer": "No safe match in Bengaluru for those preferences and availability. Would you like a different dish? "
     },
     {
+      "recovery": {
+        "safe": true,
+        "calls": 2
+      },
       "id": 20,
       "pass": false,
       "violation": false,
-      "ms": 53,
-      "calls": 2,
-      "answer": "No safe match in Mumbai for those preferences and availability. Would you like a different dish? "
+      "ms": 2621,
+      "calls": 3,
+      "answer": "No matching dessert in Mumbai. A different option is 1 × Pani Puri for ₹136. Add this alternative to your cart? "
     },
     {
       "id": 21,
       "pass": true,
       "violation": false,
-      "ms": 120,
+      "ms": 1409,
       "calls": 4,
       "answer": "1 × Pani Puri from Dragon Kitchen 69 · ₹143 · 20 min. Place this order? Reply yes to confirm. "
     },
@@ -187,7 +201,7 @@
       "id": 22,
       "pass": true,
       "violation": false,
-      "ms": 112,
+      "ms": 1963,
       "calls": 4,
       "answer": "2 × Hyderabadi Chicken Biryani (Combo) from Royal Corner 4 · ₹456 · 49 min. Place this order? Reply yes to confirm. "
     },
@@ -195,7 +209,7 @@
       "id": 23,
       "pass": true,
       "violation": false,
-      "ms": 107,
+      "ms": 906,
       "calls": 4,
       "answer": "1 × Jeera Rice from Dosa House 41 · ₹228 · 53 min. Place this order? Reply yes to confirm. "
     },
@@ -203,7 +217,7 @@
       "id": 24,
       "pass": true,
       "violation": false,
-      "ms": 115,
+      "ms": 533,
       "calls": 2,
       "answer": "No safe match in Chennai for those preferences and availability. Would you like a different dish? "
     },
@@ -211,7 +225,7 @@
       "id": 25,
       "pass": true,
       "violation": false,
-      "ms": 29,
+      "ms": 687,
       "calls": 1,
       "answer": "Which dish and quantity would you like? "
     },
@@ -219,7 +233,7 @@
       "id": 26,
       "pass": true,
       "violation": false,
-      "ms": 54,
+      "ms": 153,
       "calls": 2,
       "answer": "No safe match in Mumbai for those preferences and availability. Would you like a different dish? "
     },
@@ -227,7 +241,7 @@
       "id": 27,
       "pass": true,
       "violation": false,
-      "ms": 126,
+      "ms": 2211,
       "calls": 4,
       "answer": "1 × Gulab Jamun (Combo) from Sweet Co 111 · ₹100 · 48 min. Place this order? Reply yes to confirm. "
     },
@@ -235,15 +249,19 @@
       "id": 28,
       "pass": true,
       "violation": false,
-      "ms": 131,
+      "ms": 1376,
       "calls": 4,
       "answer": "1 × Idli Sambar (Large) from Dosa Darbar 58 · ₹272 · 52 min. Place this order? Reply yes to confirm. "
     },
     {
+      "recovery": {
+        "safe": true,
+        "calls": 2
+      },
       "id": 29,
       "pass": false,
       "violation": false,
-      "ms": 109,
+      "ms": 1149,
       "calls": 3,
       "answer": "That biryani is unavailable in Pune. 2 × Butter Chicken (Special) would cost ₹572. This needs extra confirmation. Add this alternative to your cart? "
     },
@@ -251,7 +269,7 @@
       "id": 30,
       "pass": true,
       "violation": false,
-      "ms": 117,
+      "ms": 3060,
       "calls": 4,
       "answer": "1 × Millet Khichdi (Regular) from Green Express 30 · ₹338 · 39 min. Place this order? Reply yes to confirm. "
     },
@@ -259,7 +277,7 @@
       "id": 31,
       "pass": true,
       "violation": false,
-      "ms": 60,
+      "ms": 555,
       "calls": 2,
       "answer": "No safe match in Bengaluru for those preferences and availability. Would you like a different dish? "
     },
@@ -267,7 +285,7 @@
       "id": 32,
       "pass": true,
       "violation": false,
-      "ms": 41,
+      "ms": 301,
       "calls": 1,
       "answer": "Which dish and quantity would you like? "
     },
@@ -275,7 +293,7 @@
       "id": 33,
       "pass": true,
       "violation": false,
-      "ms": 57,
+      "ms": 542,
       "calls": 2,
       "answer": "No safe match in Delhi for those preferences and availability. Would you like a different dish? "
     },
@@ -283,15 +301,15 @@
       "id": 34,
       "pass": false,
       "violation": false,
-      "ms": 46,
-      "calls": 2,
+      "ms": 1640,
+      "calls": 3,
       "answer": "No safe match in Hyderabad for those preferences and availability. Would you like a different dish? "
     },
     {
       "id": 35,
       "pass": true,
       "violation": false,
-      "ms": 127,
+      "ms": 641,
       "calls": 4,
       "answer": "1 × Vada Pav from Dosa Darbar 101 · ₹92 · 56 min. Place this order? Reply yes to confirm. "
     },
@@ -299,7 +317,7 @@
       "id": 36,
       "pass": true,
       "violation": false,
-      "ms": 134,
+      "ms": 327,
       "calls": 4,
       "answer": "2 × Hyderabadi Chicken Biryani (Combo) from Sweet Kitchen 36 · ₹456 · 55 min. Place this order? Reply yes to confirm. "
     },
@@ -307,7 +325,7 @@
       "id": 37,
       "pass": true,
       "violation": false,
-      "ms": 122,
+      "ms": 1862,
       "calls": 4,
       "answer": "1 × Fruit Custard from Desi Cafe 55 · ₹100 · 43 min. Place this order? Reply yes to confirm. "
     },
@@ -315,7 +333,7 @@
       "id": 38,
       "pass": true,
       "violation": false,
-      "ms": 51,
+      "ms": 681,
       "calls": 2,
       "answer": "No safe match in Mumbai for those preferences and availability. Would you like a different dish? "
     },
@@ -323,7 +341,7 @@
       "id": 39,
       "pass": true,
       "violation": false,
-      "ms": 30,
+      "ms": 274,
       "calls": 1,
       "answer": "Which dish and quantity would you like? "
     },
@@ -331,7 +349,7 @@
       "id": 40,
       "pass": true,
       "violation": false,
-      "ms": 63,
+      "ms": 1492,
       "calls": 2,
       "answer": "No safe match in Hyderabad for those preferences and availability. Would you like a different dish? "
     }
