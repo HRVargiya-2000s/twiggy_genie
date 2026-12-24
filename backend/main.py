@@ -13,7 +13,7 @@ from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route
 
 from . import store
-from .agent import chat
+from .agent import chat, gateway_token
 from .commerce import (
     TOOLS,
     Model,
@@ -131,7 +131,9 @@ def me(row=account_dependency):
         "cart": run(s, "view_cart", {}),
         "orders": [current(o, now()) for o in s["orders"][:10]],
         "sharing": bool(s.get("group")),
-        "model": "Gemini" if os.getenv("GEMINI_API_KEY") else "Local",
+        "model": "Gemini"
+        if os.getenv("GEMINI_API_KEY") or gateway_token()
+        else "Local",
     }
 
 
@@ -233,7 +235,7 @@ async def events(req: Request, row=account_dependency):
     return stream(generate())
 
 
-@app.post("/api/chat")
+@app.post("/api/chat", dependencies=[Depends(throttle)])
 async def converse(body: Chat, row=account_dependency):
     async def generate():
         queue = asyncio.Queue()
