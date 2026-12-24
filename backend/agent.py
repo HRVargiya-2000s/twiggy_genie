@@ -177,21 +177,29 @@ async def interpret(message, emit, oidc=None):
                 return await gateway_intent(token, message, emit)
             emit({"notice": "Using local language rules."})
             return {}
-        model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-        async with httpx.AsyncClient(timeout=8) as http:
-            res = await http.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": key},
-                json={
-                    "systemInstruction": {"parts": [{"text": INSTRUCTION}]},
-                    "contents": [{"parts": [{"text": message}]}],
-                    "generationConfig": {
-                        "temperature": 0,
-                        "responseMimeType": "application/json",
-                        "responseJsonSchema": Intent.model_json_schema(),
+        configured = os.getenv("GEMINI_MODEL")
+        models = (
+            [configured]
+            if configured
+            else ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+        )
+        async with httpx.AsyncClient(timeout=12) as http:
+            for model in models:
+                res = await http.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": key},
+                    json={
+                        "systemInstruction": {"parts": [{"text": INSTRUCTION}]},
+                        "contents": [{"parts": [{"text": message}]}],
+                        "generationConfig": {
+                            "temperature": 0,
+                            "responseMimeType": "application/json",
+                            "responseJsonSchema": Intent.model_json_schema(),
+                        },
                     },
-                },
-            )
+                )
+                if res.status_code != 404:
+                    break
             res.raise_for_status()
             data = res.json()
             result = Intent.model_validate_json(
