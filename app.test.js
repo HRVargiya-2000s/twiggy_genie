@@ -229,3 +229,18 @@ test("a dish request cannot match only a restaurant name", async () => {
   assert.match(cart.items[0].name, /dosa/i);
   assert(cart.total <= 400);
 });
+test("a menu question gives details before opt-in and checkout", async () => {
+  const { token } = await connect();
+  const say = (message) => post("/api/chat", { message }, token);
+  const cart = () => post("/api/view_cart", {}, token);
+  assert.match(
+    await say("Tell me about dish D0001"),
+    /Mysore Masala Dosa.*Spice.*Allergens.*Add one/,
+  );
+  assert.equal((await cart()).items.length, 0);
+  assert.match(await say("yes"), /Reply yes/);
+  assert.equal((await cart()).items[0].id, "D0001");
+  assert.match(await say("check my cart"), /Listed allergens/);
+  assert.doesNotMatch(await say("yes"), /Order placed/);
+  assert.match(await say("Tell me about dish D0002"), /isn’t available/);
+});

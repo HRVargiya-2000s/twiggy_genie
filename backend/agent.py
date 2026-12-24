@@ -332,6 +332,61 @@ async def turn(s, message, call, emit, oidc=None):
     )
     p = s["profile"]
     pending = s.pop("pending", None) or {}
+    if t in ("help", "what can you do", "how does this work", "what can i ask"):
+        return (
+            "I can find food, check listed allergens, edit your cart and track orders. "
+            "Try “show dosa under ₹400”, select a number, then say “make it two”. "
+            "I’ll show a preview before asking you to confirm."
+        )
+    if t in ("my preferences", "my budget", "what is my budget", "my allergies"):
+        avoid = ", ".join(p["allergens"]) or "none saved"
+        return f"{p['city']} · {p['diet']} · ₹{p['budget']} budget. Allergens to avoid — {avoid}. Use Preferences to update these."
+    detail = re.fullmatch(r"tell me about dish ([a-z0-9-]+)", t)
+    if detail:
+        dish = next((d for k, d in dishes.items() if k.lower() == detail[1]), None)
+        if not dish:
+            return "I couldn't find this dish. Choose another one in Explore."
+        menu = await call("get_menu", restaurant_id=dish["restaurant_id"])
+        selected = next((d for d in menu["dishes"] if d["id"] == dish["id"]), None)
+        if not selected or not menu["restaurant"]["is_open"]:
+            return "That dish isn’t available for your current preferences."
+        allergens = ", ".join(selected["allergens"]) or "none listed"
+        summary = (
+            f"{selected['name']} from {menu['restaurant']['name']} · ₹{selected['price']} · {selected['eta_minutes']} min. "
+            f"{selected['veg_type']} · Spice {selected['spice_level']}/5. Allergens — {allergens}. "
+        )
+        cart = await call("view_cart")
+        if (
+            cart["items"]
+            and cart["items"][0]["restaurant_id"] != selected["restaurant_id"]
+        ):
+            return (
+                summary
+                + "Your cart is from a different restaurant. Clear it first to switch."
+            )
+        s["pending"] = {
+            "offer": {"dish_id": selected["id"], "quantity": 1},
+            "until": now() + 300000,
+            "constraints": s.get("constraints", {}),
+        }
+        return summary + "Add one to your cart?"
+    if t in (
+        "what's in my cart",
+        "what is in my cart",
+        "cart total",
+        "how much is my cart",
+        "cart allergens",
+        "check my cart",
+    ):
+        cart = await call("view_cart")
+        if not cart["items"]:
+            return "Your cart is empty. What would you like to try?"
+        lines = ", ".join(f"{d['quantity']} × {d['name']}" for d in cart["items"])
+        allergens = (
+            ", ".join(sorted({a for d in cart["items"] for a in d["allergens"]}))
+            or "none listed"
+        )
+        return f"{lines} · ₹{cart['total']} · {cart['eta_minutes']} min. Listed allergens — {allergens}. Choose Review order to see your preview."
     if "picks" in pending and t in (
         "1",
         "2",
@@ -652,13 +707,30 @@ async def turn(s, message, call, emit, oidc=None):
                 )
                 return f"That biryani is unavailable in {p['city']}. {q} × {dish['name']} would cost ₹{cost}.{extra} Add this alternative to your cart?"
         return f"No safe match in {p['city']} for those preferences and availability. Would you like a different dish?"
-    if (timed or re.search("show|find|options|what", t)) and not t.startswith("order"):
+    if (
+        timed
+        or re.search(
+            r"\b(show|find|options|what|which|list|suggest|compare|recommend|tell me about|do you have|how much|how spicy|does|contains?|allergens?|ingredients?)\b",
+            t,
+        )
+    ) and not t.startswith("order"):
         s["pending"] = {
             "picks": [d["id"] for d in choices[:3]],
             "constraints": constraints,
             "quantity": q,
             "until": now() + 300000,
         }
+        if re.search(
+            r"\b(ingredients?|contains?|allergens?|how spicy|tell me about|does)\b", t
+        ):
+            return (
+                "I have menu labels, not full ingredient lists. "
+                + " ".join(
+                    f"{i}. {d['name']} · ₹{d['price'] * q} · Spice {d['spice_level']}/5 · Listed allergens — {', '.join(d['allergens']) or 'none listed'}."
+                    for i, d in enumerate(choices[:3], 1)
+                )
+                + " Which would you like?"
+            )
         return (
             "My picks · "
             + ", ".join(

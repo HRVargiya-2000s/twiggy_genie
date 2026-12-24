@@ -1,3 +1,5 @@
+import "@fontsource-variable/dm-sans";
+import "@fontsource/instrument-serif/latin-400-italic.css";
 import "./globals.css";
 export const metadata = {
   title: "Twiggy Genie · Food assistant",

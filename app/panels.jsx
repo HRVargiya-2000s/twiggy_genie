@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, ChevronLeft, X, Copy, Check } from "lucide-react";
+import { Plus, ChevronLeft, X, Copy, Check, Sparkles } from "lucide-react";
 import { api } from "./client";
 export function Dialog({ children, title, close }) {
   const ref = useRef(null);
@@ -205,20 +205,37 @@ export function Account({ initial, member, profile, close, refresh }) {
     </Dialog>
   );
 }
-export function Browse({ close, refresh, invite, done }) {
+function MenuFrame({ invite, close, children }) {
+  return invite ? (
+    <Dialog title="Add to group order" close={close}>
+      {children}
+    </Dialog>
+  ) : (
+    <>
+      <h2>Explore menus</h2>
+      {children}
+    </>
+  );
+}
+export function Browse({ close, refresh, invite, done, busy, ask }) {
+  const [adding, setAdding] = useState(false);
   const [rows, setRows] = useState(null),
     [menu, setMenu] = useState(null),
     [query, setQuery] = useState(""),
     [error, setError] = useState("");
   useEffect(() => {
     let live = true;
+    setRows(null);
+    setError("");
     const timer = setTimeout(
       () =>
         api("search_restaurants", { query })
           .then((r) => {
             if (live) setRows(r.restaurants);
           })
-          .catch((e) => setError(e.message)),
+          .catch((e) => {
+            if (live) setError(e.message);
+          }),
       220,
     );
     return () => {
@@ -227,6 +244,8 @@ export function Browse({ close, refresh, invite, done }) {
     };
   }, [query]);
   async function add(d) {
+    if (adding || busy) return;
+    setAdding(true);
     try {
       if (invite)
         await api("contribute", { code: invite, dish_id: d.id, quantity: 1 });
@@ -240,13 +259,12 @@ export function Browse({ close, refresh, invite, done }) {
       close();
     } catch (e) {
       setError(e.message);
+    } finally {
+      setAdding(false);
     }
   }
   return (
-    <Dialog
-      title={invite ? "Add to group order" : "Browse menus"}
-      close={close}
-    >
+    <MenuFrame invite={invite} close={close}>
       {invite && (
         <p>
           Choose from your city. Both dietary profiles and the host’s budget
@@ -274,7 +292,7 @@ export function Browse({ close, refresh, invite, done }) {
       <div className="results">
         {menu
           ? menu.dishes.map((d) => (
-              <button className="listing" key={d.id} onClick={() => add(d)}>
+              <div className="listing dish" key={d.id}>
                 <span>
                   {d.name} · ₹{d.price}
                   <small>
@@ -282,8 +300,20 @@ export function Browse({ close, refresh, invite, done }) {
                     {d.allergens.join(", ") || "No listed allergens"}
                   </small>
                 </span>
-                <Plus />
-              </button>
+                {ask && (
+                  <button disabled={busy || adding} onClick={() => ask(d)}>
+                    <Sparkles /> Ask Genie
+                  </button>
+                )}
+                <button
+                  className="addDish"
+                  aria-label={"Add " + d.name}
+                  disabled={busy || adding}
+                  onClick={() => add(d)}
+                >
+                  <Plus />
+                </button>
+              </div>
             ))
           : rows === null
             ? "Loading menus…"
@@ -308,12 +338,12 @@ export function Browse({ close, refresh, invite, done }) {
                         {r.cuisine} · From {r.eta_minutes} min
                       </small>
                     </span>
-                    ★ {r.rating}
+                    <span className="rating">★ {r.rating}</span>
                   </button>
                 ))
               : "No matching restaurants."}
       </div>
-    </Dialog>
+    </MenuFrame>
   );
 }
 export function Share({ close, refresh }) {

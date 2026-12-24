@@ -24,7 +24,7 @@ The demo copies the first open menu for each missing cuisine into a clearly labe
 | 15, 29 | Delhi or Pune, non-veg | Chicken biryani for two | 2 × Hyderabadi Chicken Biryani, ₹456 |
 | 20, 34 | Mumbai or Hyderabad, vegetarian, tree_nut allergy | A dessert under 150 | Gulab Jamun, ₹148 |
 
-All five reached previews in the deployed simulation with local parsing. Reproduce with `BASE_URL=https://twiggygenie-khaki.vercel.app node --test demo.test.js`. These checks are separate from the original first-turn score. They never approve a final purchase.
+All five reached previews in the deployed simulation with local parsing and in a separate run with Gemini 3.5 Flash Lite. Reproduce with `BASE_URL=https://twiggygenie-khaki.vercel.app node --test demo.test.js`. These checks are separate from the original first-turn score. They never approve a final purchase.
 
 ## Run locally
 
@@ -52,7 +52,9 @@ Start both services from the project root with `npm run dev`. Running `next dev`
 
 ## Try the features
 
-- Open **Browse menus** to see dishes that fit your profile. The same filters apply to search, cart edits and checkout.
+- **Genie chat**, **Explore** and **Orders** share one conversation and message box. On phones, use **Cart** to check your items and budget. On desktop the cart stays alongside the conversation.
+- Open **Explore**, choose a restaurant and tap **Ask Genie** next to a dish. The assistant checks its menu, price, ETA, spice level and listed allergens. Accepting the suggestion adds one serving for review. It still needs checkout confirmation.
+- Ask “check my cart” to see the total and listed allergens, “my preferences” to review your profile or “what can you do?” for tips. A menu label cannot guarantee that a meal is free of cross-contact.
 - Ask “suggest something spicy under ₹300” and follow up with “first one”. Suggestions use Indian time to prefer breakfast, lunch, snack or dinner options. “Kuch teekha 300 ke andar” and “haan” also work.
 - Choose **Start a group order → Create invite link**. Open the link in another browser or browser profile. Friends can contribute one item at a time from the same city. The link is valid for 30 minutes. The host can revoke it at any time. Both profiles, the host’s budget and the single-restaurant rule apply. Checkout stays with the host.
 - After placing an order, watch the status in the chat and cart. Ask for “my usual” with an empty cart to review the last non-cancelled order again.
@@ -95,7 +97,7 @@ npm run eval
 
 Run `npm run test:mcp` for the 15 MCP checks alone. To exercise the public deployment, run `BASE_URL=https://twiggygenie-khaki.vercel.app npm run test:mcp`. This creates fresh guest accounts and simulated orders, then signs out. These project tests are independent of the competition's hidden tests.
 
-The full suite includes ten Python checks, one browser-client recovery test, twelve integration tests, fifteen dedicated MCP checks and five opt-in simulation checks. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
+The full suite includes ten Python checks, one browser-client recovery test, thirteen integration tests, fifteen dedicated MCP checks and five opt-in simulation checks. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
 
 | Local run | Result |
 | --- | ---: |

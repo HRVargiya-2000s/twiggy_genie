@@ -254,6 +254,24 @@ async def converse(req: Request, body: Chat, row=account_dependency):
                     req.headers.get("x-vercel-oidc-token"),
                 )
                 await run_in_threadpool(row.save)
+                pending = row.state.get("pending") or {}
+                # Send display fields only, never an internal confirmation ID.
+                if "picks" in pending:
+                    await queue.put(
+                        {"choices": [dishes[k]["name"] for k in pending["picks"]]}
+                    )
+                elif "offer" in pending:
+                    await queue.put({"decision": "add"})
+                elif "id" in pending:
+                    await queue.put(
+                        {
+                            "decision": "confirm"
+                            if pending["again"]
+                            else "review"
+                            if pending["extra"]
+                            else "place"
+                        }
+                    )
                 for word in answer.split(" "):
                     await queue.put({"delta": word + " "})
                     if not os.getenv("TWIGGY_TEST"):

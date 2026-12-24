@@ -2,6 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import {
   MapPin,
+  Sparkles,
+  Compass,
+  ReceiptText,
+  UserRound,
+  ArrowUpRight,
+  Wallet,
+  CircleHelp,
+  ChevronRight,
   ArrowUp,
   ChevronDown,
   Plus,
@@ -54,6 +62,11 @@ function Star() {
   );
 }
 export default function Home() {
+  const [view, setView] = useState("chat");
+  const [browsed, setBrowsed] = useState(false);
+  useEffect(() => {
+    if (view === "browse") setBrowsed(true);
+  }, [view]);
   const [data, setData] = useState(null),
     [connectionError, setConnectionError] = useState(""),
     [attempt, setAttempt] = useState(0),
@@ -99,7 +112,7 @@ export default function Home() {
   }, [attempt]);
   useEffect(() => {
     thread.current.scrollTop = thread.current.scrollHeight;
-  }, [messages]);
+  }, [messages, view]);
   useEffect(() => {
     if (!active && !data?.sharing) return;
     const ctrl = new AbortController();
@@ -134,23 +147,28 @@ export default function Home() {
     follow();
     return () => ctrl.abort();
   }, [active, o?.status, o?.order_id, data?.sharing]);
-  async function send(text) {
+  async function send(text, display = text) {
     if (!text.trim() || busy || !data) return;
+    setView("chat");
     setBusy(true);
     setDraft("");
     const id = Date.now();
     setMessages((old) => [
       ...old,
-      { user: true, text },
+      { user: true, text: display },
       { id, text: "", tools: [] },
     ]);
-    let reply = "",
+    let decision,
+      choices,
+      reply = "",
       tools = [];
     try {
       await stream(await api("chat", { message: text }), (e) => {
         if (e.tool || e.notice) tools.push(e);
+        if (e.decision) decision = e.decision;
+        if (e.choices) choices = e.choices;
         reply += e.delta || e.error || "";
-        const next = { id, text: reply, tools: [...tools] };
+        const next = { id, text: reply, tools: [...tools], decision, choices };
         setMessages((old) => old.map((m) => (m.id === id ? next : m)));
       });
       if (voice && reply)
@@ -162,10 +180,12 @@ export default function Home() {
       );
     } finally {
       setBusy(false);
-      input.current?.focus();
+      if (window.matchMedia("(min-width: 801px)").matches)
+        input.current?.focus({ preventScroll: true });
     }
   }
   async function change(d, n) {
+    setView("chat");
     setBusy(true);
     try {
       await api("add_to_cart", { dish_id: d.id, mode: "set", quantity: n });
@@ -178,6 +198,7 @@ export default function Home() {
     }
   }
   function listen() {
+    setView("chat");
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Speech)
       return note(
@@ -195,6 +216,14 @@ export default function Home() {
     speech.start();
     setListening(true);
   }
+  useEffect(() => {
+    const screen = window.matchMedia("(max-width:800px)");
+    const resize = () => {
+      if (!screen.matches && view === "cart") setView("chat");
+    };
+    screen.addEventListener("change", resize);
+    return () => screen.removeEventListener("change", resize);
+  }, [view]);
   const close = () => setPanel("");
   const count = lines.reduce((n, d) => n + d.quantity, 0);
   return (
@@ -205,9 +234,30 @@ export default function Home() {
             <Star />
             twiggy<span>genie</span>
           </strong>
+          <nav aria-label="Main">
+            {[
+              ["chat", Sparkles, "Genie chat"],
+              ["browse", Compass, "Explore"],
+              ["orders", ReceiptText, "Orders"],
+              ["cart", ShoppingBag, "Cart"],
+            ].map(([name, Icon, title]) => (
+              <button
+                key={name}
+                className={name}
+                aria-current={view === name ? "page" : undefined}
+                disabled={!data}
+                onClick={() => setView(name)}
+              >
+                <Icon />
+                {title}
+                {name === "cart" && count > 0 && <span>{count}</span>}
+                {name === "orders" && active && <i />}
+              </button>
+            ))}
+          </nav>
           <button
             id="city"
-            disabled={!data}
+            disabled={!data || busy}
             onClick={() => setPanel("profile")}
           >
             <MapPin />
@@ -216,22 +266,29 @@ export default function Home() {
           </button>
           <button
             id="account"
-            disabled={!data}
+            disabled={!data || busy}
             onClick={() => setPanel(member ? "profile" : "login")}
           >
+            <UserRound />
             {member ? "Account" : "Sign in"}
           </button>
         </div>
       </header>
-      <main>
+      <main data-view={view}>
         <section>
           <div className="bar">
             <b>
-              <i /> Genie chat
+              <img src="/genie.svg" alt="" />
+              Genie <i className={data ? "" : "offline"} />
+              <span>
+                {!data ? "Connecting" : busy ? "Thinking…" : "Online"}
+              </span>
             </b>
             <button
               aria-label="Toggle spoken replies"
+              aria-pressed={voice}
               onClick={() => {
+                setView("chat");
                 if (!window.speechSynthesis)
                   return note("Voice output is unavailable in this browser.");
                 if (voice) window.speechSynthesis.cancel();
@@ -246,6 +303,7 @@ export default function Home() {
               onClick={async () => {
                 try {
                   await api("reset", {});
+                  setView("chat");
                   setMessages([]);
                   setDraft("");
                 } catch (e) {
@@ -257,7 +315,76 @@ export default function Home() {
               New chat
             </button>
           </div>
-          <div id="thread" ref={thread} aria-live="polite">
+          {data && (view === "browse" || browsed) && (
+            <div className="subview" hidden={view !== "browse"}>
+              <Browse
+                key={JSON.stringify(p)}
+                busy={busy}
+                refresh={refresh}
+                done={note}
+                ask={(d) =>
+                  send("Tell me about dish " + d.id, "Tell me about " + d.name)
+                }
+                close={() => setView("chat")}
+              />
+            </div>
+          )}
+          {view === "orders" && (
+            <div className="subview ordersPanel">
+              <h2>Your orders</h2>
+              {data?.orders.length ? (
+                data.orders.map((order, index) => (
+                  <div className="orderCard" key={order.order_id}>
+                    <div>
+                      <b>{order.restaurant_name}</b>
+                      <b>₹{order.total}</b>
+                    </div>
+                    <small>
+                      {new Date(order.created_at).toLocaleString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}{" "}
+                      IST
+                    </small>
+                    <p>
+                      {order.items
+                        .map((d) => d.quantity + " × " + d.name)
+                        .join(", ")}
+                    </p>
+                    <div>
+                      <span>
+                        <Clock3 /> {order.status.replaceAll("_", " ")}
+                      </span>
+                      {index === 0 && active && (
+                        <button
+                          disabled={busy}
+                          onClick={() => send("Track my order")}
+                        >
+                          Ask Genie <ArrowUpRight />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <article>
+                  <ReceiptText />
+                  <h2>No orders yet</h2>
+                  <p>Your order history and live updates will appear here.</p>
+                  <button className="browse" onClick={() => setView("browse")}>
+                    Browse menus <ArrowRight />
+                  </button>
+                </article>
+              )}
+            </div>
+          )}
+          <div
+            hidden={view !== "chat"}
+            id="thread"
+            ref={thread}
+            aria-live="polite"
+          >
             {connectionError && (
               <article role="alert">
                 <h2>Couldn’t connect to Twiggy</h2>
@@ -279,13 +406,13 @@ export default function Home() {
             )}
             {!connectionError && !messages.length && (
               <article>
-                <div className="star">
-                  <Star />
-                </div>
+                <img className="hero" src="/genie.svg" alt="" />
                 <h1>
                   What are you <em>craving?</em>
                 </h1>
-                <p>Tell me your mood, budget or favourite dish.</p>
+                <p>
+                  Tell me your mood, budget or dietary needs. I’ll find a match.
+                </p>
                 <div className="cards">
                   {cards.map(([img, title, sub, prompt]) => (
                     <button
@@ -294,15 +421,18 @@ export default function Home() {
                       onClick={() => send(prompt)}
                     >
                       <img alt="" src={"/" + img + ".jpg"} />
-                      <b>{title}</b>
-                      {sub}
+                      <span>
+                        <b>{title}</b>
+                        {sub}
+                      </span>
+                      <ArrowUpRight />
                     </button>
                   ))}
                 </div>
                 <button
                   className="browse"
                   disabled={!data}
-                  onClick={() => setPanel("browse")}
+                  onClick={() => setView("browse")}
                 >
                   <Utensils />
                   Browse menus
@@ -337,20 +467,77 @@ export default function Home() {
                     ))}
                   </details>
                 )}
+                {!m.user && (
+                  <img className="avatar" src="/genie.svg" alt="Genie" />
+                )}
                 <div className={m.user ? "user" : "reply"}>
                   {m.text || "Checking…"}
                 </div>
-                {!busy &&
-                  i === messages.length - 1 &&
-                  /Reply yes|Add this alternative/.test(m.text) && (
-                    <div className="decide">
-                      <button onClick={() => send("yes")}>Yes</button>
-                      <button onClick={() => send("no")}>No</button>
-                    </div>
-                  )}
+                {!busy && i === messages.length - 1 && m.decision && (
+                  <div className="decide">
+                    <button onClick={() => send("yes")}>
+                      {
+                        {
+                          add: "Yes, add it",
+                          review: "Review total",
+                          confirm: "Confirm total",
+                          place: "Yes, place order",
+                        }[m.decision]
+                      }
+                    </button>
+                    <button onClick={() => send("no")}>No</button>
+                  </div>
+                )}
+                {!busy && i === messages.length - 1 && m.choices && (
+                  <div className="picks">
+                    {m.choices.map((name, n) => (
+                      <button
+                        key={n}
+                        onClick={() => send(String(n + 1), "Add " + name)}
+                      >
+                        <Plus />
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
+          {data && (messages.length > 0 || view !== "chat") && (
+            <div className="quick">
+              {view !== "chat" && (
+                <button onClick={() => setView("chat")}>
+                  <Sparkles />
+                  Back to chat
+                </button>
+              )}
+              {(lines.length
+                ? [
+                    ["Check my cart", "Check my cart"],
+                    ["Review order", "preview"],
+                  ]
+                : active
+                  ? [["Track order", "Track my order"]]
+                  : [
+                      ["Under ₹300", "Show options under ₹300"],
+                      ["Quick bites", "Show food within 30 minutes"],
+                    ]
+              ).map(([title, prompt]) => (
+                <button
+                  key={title}
+                  disabled={busy}
+                  onClick={() => send(prompt)}
+                >
+                  {title}
+                </button>
+              ))}
+              <button disabled={busy} onClick={() => send("What can you do?")}>
+                <CircleHelp />
+                Help
+              </button>
+            </div>
+          )}
           <form
             id="compose"
             onSubmit={(e) => {
@@ -366,7 +553,9 @@ export default function Home() {
               placeholder={
                 listening
                   ? "Listening…"
-                  : "Try “Something spicy under ₹300, no peanuts”"
+                  : view === "chat"
+                    ? "Ask Genie for something spicy under ₹300, no peanuts…"
+                    : "Ask Genie about your next meal…"
               }
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -385,7 +574,7 @@ export default function Home() {
               <button
                 id="pref"
                 type="button"
-                disabled={!data}
+                disabled={!data || busy}
                 onClick={() => setPanel("profile")}
               >
                 <SlidersHorizontal />
@@ -396,7 +585,7 @@ export default function Home() {
                 title="Browse menus"
                 aria-label="Browse menus"
                 disabled={!data}
-                onClick={() => setPanel("browse")}
+                onClick={() => setView("browse")}
               >
                 <Utensils />
               </button>
@@ -421,11 +610,12 @@ export default function Home() {
         </section>
         <aside>
           <h2>
+            <ShoppingBag />
             Your cart <span id="count">{count}</span>
           </h2>
           {!lines.length ? (
             <div className="empty">
-              <ShoppingBag />
+              <img src="/bag.svg" alt="" />
               <b>Your cart is empty</b>
               <p>Ask Genie to add your first dish.</p>
             </div>
@@ -503,28 +693,35 @@ export default function Home() {
             </div>
           )}
           <div className="limit">
-            <b>Meal budget</b>
+            <b>
+              <Wallet />
+              Meal budget
+            </b>
             <b>
               ₹{cart?.total || 0} / ₹{p?.budget || 500}
             </b>
           </div>
-          <progress value={cart?.total || 0} max={p?.budget || 500} />
+          <progress
+            aria-label="Meal budget"
+            value={cart?.total || 0}
+            max={p?.budget || 500}
+          />
           <button
             id="review"
             disabled={!lines.length || busy}
             onClick={() => {
               send("preview");
-              thread.current.closest("section").scrollIntoView();
             }}
           >
             Review order <ArrowRight />
           </button>
           <button
             id="edit"
-            disabled={!data}
+            disabled={!data || busy}
             onClick={() => setPanel("profile")}
           >
-            Edit delivery & preferences
+            <SlidersHorizontal />
+            Delivery & preferences <ChevronRight />
           </button>
           <button
             className="group"
@@ -532,11 +729,14 @@ export default function Home() {
             onClick={() => setPanel(invite ? "join" : "share")}
           >
             <Users />
-            {invite
-              ? "Add to group order"
-              : data?.sharing
-                ? "Manage group order"
-                : "Start a group order"}
+            <span>
+              {invite
+                ? "Add to group order"
+                : data?.sharing
+                  ? "Manage group order"
+                  : "Start a group order"}{" "}
+            </span>
+            <ChevronRight />
           </button>
           {data?.orders.length > 0 && (
             <button
@@ -558,15 +758,21 @@ export default function Home() {
           refresh={async () => {
             await refresh();
             setMessages([]);
+            setBrowsed(false);
+            setDraft("");
+            setView("chat");
           }}
         />
       )}
-      {["browse", "join"].includes(panel) && (
+      {panel === "join" && (
         <Browse
           close={close}
           invite={panel === "join" ? invite : ""}
           refresh={refresh}
-          done={note}
+          done={(text) => {
+            note(text);
+            setView("chat");
+          }}
         />
       )}
       {panel === "share" && <Share close={close} refresh={refresh} />}
