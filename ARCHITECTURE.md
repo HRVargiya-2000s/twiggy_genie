@@ -64,3 +64,9 @@ The standard catalog uses only the supplied locations. The optional demo profile
 ## Environments
 
 Local Next.js rewrites public API requests to the loopback FastAPI service. The Vercel configuration targets the Python entry point under api/ and a separate Next.js build. A hosted database is required there. Production uses Neon PostgreSQL. The public deployment passed an authenticated MCP handshake and a streamed chat request. Both clients returned the same cart total.
+
+## Voice conversation
+
+The Talk to Genie dialog uses browser speech recognition and synthesis. A turn begins after a user gesture or a completed reply. Interim text stays in the dialog. A final result ends recognition before the client sends a message to the same authenticated chat endpoint. Low reported confidence, silence and browser errors pause the loop. A generation counter rejects callbacks from previous recognition and playback attempts. The orb illustrates the conversation state and does not measure audio volume.
+
+The server associates a voice preview with the current voice session and verifies a different explicit phrase at each approval stage. The session identifier is only a dialogue marker. Account authorization, expiry, quote comparison, budget and dietary checks remain in the shared MCP commerce layer. Text ordering keeps its existing consent flow.

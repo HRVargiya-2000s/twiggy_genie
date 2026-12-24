@@ -85,6 +85,7 @@ class Signup(Profile, Login):
 
 
 class Chat(BaseModel):
+    voice_session: str | None = Field(None, pattern=r"^[a-zA-Z0-9-]{16,64}$")
     message: str = Field(min_length=1, max_length=600)
 
 
@@ -252,9 +253,15 @@ async def converse(req: Request, body: Chat, row=account_dependency):
                     body.message,
                     queue.put_nowait,
                     req.headers.get("x-vercel-oidc-token"),
+                    voice_session=body.voice_session,
                 )
                 await run_in_threadpool(row.save)
                 pending = row.state.get("pending") or {}
+                if (
+                    body.voice_session
+                    and pending.get("voice_session") != body.voice_session
+                ):
+                    pending = {}
                 # Send display fields only, never an internal confirmation ID.
                 if "picks" in pending:
                     await queue.put(

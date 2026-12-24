@@ -244,3 +244,39 @@ test("a menu question gives details before opt-in and checkout", async () => {
   assert.doesNotMatch(await say("yes"), /Order placed/);
   assert.match(await say("Tell me about dish D0002"), /isn’t available/);
 });
+
+test("voice approval needs a matching session, a preview and the complete phrase", async () => {
+  const { token } = await connect();
+  const say = (message, voice_session = "test-voice-session-1") =>
+    post("/api/chat", { message, voice_session }, token);
+  assert.match(await say("yes place order"), /fresh preview/);
+  assert.match(
+    await say("Hey Genie, order dosa under ₹400"),
+    /yes place order/i,
+  );
+  assert.match(await say("yes"), /Nothing placed/);
+  assert.match(
+    await say("yes place order", "test-voice-session-2"),
+    /fresh preview/,
+  );
+  assert.match(await say("Yes, place order."), /Order placed/);
+  assert.match(await say("yes place order"), /fresh preview/);
+});
+test("voice checkout distinguishes review, final consent and refusal", async () => {
+  const { token } = await connect({ ...profile, budget: 100 });
+  const say = (message) =>
+    post(
+      "/api/chat",
+      { message, voice_session: "test-voice-session-3" },
+      token,
+    );
+  assert.match(await say("order a dosa"), /yes review total/i);
+  assert.match(await say("yes place order"), /Nothing placed/);
+  assert.match(await say("yes review total"), /yes confirm total/i);
+  assert.match(await say("yes review total"), /Nothing placed/);
+  assert.match(await say("no"), /No new order/);
+  assert.match(await say("yes confirm total"), /fresh preview/);
+  assert.match(await say("review my order"), /yes review total/i);
+  assert.match(await say("yes review total"), /yes confirm total/i);
+  assert.match(await say("yes confirm total"), /Order placed/);
+});

@@ -42,7 +42,18 @@ npm start
 
 Open http://localhost:3000. For development, use `npm run dev` in place of build and start. Both launchers start Python on 127.0.0.1:8310 and Next.js on port 3000. The API reference is at http://localhost:3000/api/docs. The guest starts as a vegetarian in Bengaluru with a ₹500 default budget. Use **Edit delivery & preferences** to change it. **Sign in → Create an account** saves an independent profile. Guest orders do not transfer. Sessions last 24 hours and the browser stores the token in session storage.
 
-Try “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts.” Review the item, total and ETA. Type “yes” to order or edit the cart. Say “track my order” or “cancel my order”. Voice input fills the composer for review before sending. Voice output is optional. Speech support and provider privacy depend on your browser.
+Try “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts.” Review the item, total and ETA. Type “yes” to order or edit the cart. Say “track my order” or “cancel my order”. The small microphone dictates into the message box for review. The speaker button reads typed-chat replies aloud.
+
+## Talk to Genie
+
+Tap **Talk to Genie** in the chat toolbar and allow microphone access. Try “Hey Genie, order a dosa under 400 rupees”, then “make it two” or “show options under ₹300”. Say “first one” to select a suggestion. The transcript stays in chat after the voice window closes.
+
+- The browser listens for one turn, sends the final transcript, reads the reply and listens again. **Interrupt** stops playback and opens the mic. **Pause** stops listening. **Type** returns to the message box.
+- After hearing a checkout preview say **Yes, place order** or **No**. For a total above the saved budget or ₹2,000, say **Yes, review total**, then **Yes, confirm total** after the follow-up. A bare yes cannot submit a voice order. The orders are simulated.
+- Say **Stop listening**, tap **End**, press Escape or leave the tab to end the voice session. Ending the session does not cancel an already submitted request. Ask for a new preview in a new voice session.
+- Use a browser with Web Speech recognition and synthesis, such as supported versions of Chrome on HTTPS or localhost. The mode uses Indian English and the device's voices. Your browser may send audio to its recognition service. Twiggy receives text, not microphone recordings. Speech recognition is not speaker authentication. Use text in noisy environments or when microphone access is blocked.
+
+[Desktop voice mode](docs/voice-desktop.png) · [Mobile order preview](docs/voice-mobile.png)
 
 Local storage uses SQLite in `twiggy.sqlite`. No external services are required. Set `DATABASE_URL` to use a PostgreSQL database with permission to create tables. The JSON catalogue loads directly at startup. IDs remain unchanged.
 
@@ -97,7 +108,7 @@ npm run eval
 
 Run `npm run test:mcp` for the 15 MCP checks alone. To exercise the public deployment, run `BASE_URL=https://twiggygenie-khaki.vercel.app npm run test:mcp`. This creates fresh guest accounts and simulated orders, then signs out. These project tests are independent of the competition's hidden tests.
 
-The full suite includes eleven Python checks, one browser-client recovery test, thirteen integration tests, fifteen dedicated MCP checks and five opt-in simulation checks. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
+The full suite includes eleven Python checks, four browser-client checks, fifteen integration tests, fifteen dedicated MCP checks and five opt-in simulation checks. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
 
 | Local run | Result |
 | --- | ---: |

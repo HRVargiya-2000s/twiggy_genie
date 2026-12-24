@@ -280,7 +280,15 @@ def exclusions(text):
     return normalize(avoid)
 
 
-async def chat(row, message, emit, oidc=None):
+def spoken_approval(pending):
+    if pending.get("again"):
+        return "yes confirm total"
+    if pending.get("extra"):
+        return "yes review total"
+    return "yes place order"
+
+
+async def chat(row, message, emit, oidc=None, voice_session=None):
     error = None
     async with create_connected_server_and_client_session(
         registry(row, defer=True)
@@ -305,10 +313,93 @@ async def chat(row, message, emit, oidc=None):
             return result.structuredContent
 
         try:
+            if voice_session:
+                return await voice_turn(
+                    row.state, message, call, emit, oidc, voice_session
+                )
             return await turn(row.state, message, call, emit, oidc)
         except Problem as exc:
             error = exc
     raise error
+
+
+async def voice_turn(s, message, call, emit, oidc, session):
+    """Only a stage-specific spoken phrase can approve a preview in this session."""
+    pending = s.get("pending") or {}
+    message = (
+        re.sub(
+            r"^(?:hey|hi|hello|ok(?:ay)?)\s+genie\b[ ,.!?]*",
+            "",
+            message.strip(),
+            flags=re.I,
+        )
+        or "hello"
+    )
+    words = " ".join(re.sub(r"[,!?.]", " ", message.lower()).split())
+    words = {
+        "yes place the order": "yes place order",
+        "yes confirm the total": "yes confirm total",
+        "yes review the total": "yes review total",
+    }.get(words, words)
+    affirmative = words in {
+        "yes",
+        "yes please",
+        "confirm",
+        "haan",
+        "ha",
+        "haan ji",
+        "yes add it",
+        "yes place order",
+        "yes review total",
+        "yes confirm total",
+    }
+    if affirmative:
+        if pending.get("voice_session") != session:
+            return "Please say review order to hear a fresh preview first."
+        if pending.get("id"):
+            phrase = spoken_approval(pending)
+            if words != phrase:
+                return f"Nothing placed. Say “{phrase}” to continue or “no” to decline."
+        elif "offer" not in pending or words not in {"yes", "yes add it", "haan"}:
+            return "Which dish would you like?"
+        message = "yes"
+    elif words in {"stop", "stop listening", "end voice chat", "goodbye"}:
+        message = "no"
+    elif (
+        words
+        in {
+            "first",
+            "second",
+            "third",
+            "first one",
+            "second one",
+            "third one",
+            "one",
+            "two",
+            "three",
+        }
+        and "picks" in pending
+    ):
+        message = {"one": "1", "two": "2", "three": "3"}.get(words, words)
+    elif words in {
+        "review my order",
+        "review my cart",
+        "read my cart",
+        "preview my order",
+    }:
+        message = "preview"
+    # Voice mode shares the same commerce and dialogue code as typed chat.
+    answer = await turn(s, message, call, emit, oidc)
+    current = s.get("pending") or {}
+    if "id" in current:
+        current["voice_session"] = session
+        summary = (
+            answer.split("Place this order?")[0].split("Reply yes again")[0].rstrip()
+        )
+        return f"{summary} Say “{spoken_approval(current)}” to continue or “no” to decline."
+    if "offer" in current or "picks" in current:
+        current["voice_session"] = session
+    return answer
 
 
 async def turn(s, message, call, emit, oidc=None):

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   MapPin,
+  AudioLines,
   Sparkles,
   Compass,
   ReceiptText,
@@ -24,6 +25,7 @@ import {
   Clock3,
 } from "lucide-react";
 import { api, stream, openSession } from "./client";
+import VoiceMode from "./voice-mode";
 import { Account, Browse, Share } from "./panels";
 const cards = [
   [
@@ -147,40 +149,52 @@ export default function Home() {
     follow();
     return () => ctrl.abort();
   }, [active, o?.status, o?.order_id, data?.sharing]);
-  async function send(text, display = text) {
+  async function send(text, display = text, voiceSession) {
     if (!text.trim() || busy || !data) return;
     setView("chat");
     setBusy(true);
-    setDraft("");
+    if (!voiceSession) setDraft("");
     const id = Date.now();
     setMessages((old) => [
       ...old,
       { user: true, text: display },
       { id, text: "", tools: [] },
     ]);
-    let decision,
+    let failed = false,
+      decision,
       choices,
       reply = "",
       tools = [];
     try {
-      await stream(await api("chat", { message: text }), (e) => {
-        if (e.tool || e.notice) tools.push(e);
-        if (e.decision) decision = e.decision;
-        if (e.choices) choices = e.choices;
-        reply += e.delta || e.error || "";
-        const next = { id, text: reply, tools: [...tools], decision, choices };
-        setMessages((old) => old.map((m) => (m.id === id ? next : m)));
-      });
-      if (voice && reply)
+      await stream(
+        await api("chat", { message: text, voice_session: voiceSession }),
+        (e) => {
+          if (e.error) failed = true;
+          if (e.tool || e.notice) tools.push(e);
+          if (e.decision) decision = e.decision;
+          if (e.choices) choices = e.choices;
+          reply += e.delta || e.error || "";
+          const next = {
+            id,
+            text: reply,
+            tools: [...tools],
+            decision,
+            choices,
+          };
+          setMessages((old) => old.map((m) => (m.id === id ? next : m)));
+        },
+      );
+      if (!voiceSession && voice && reply)
         window.speechSynthesis.speak(new SpeechSynthesisUtterance(reply));
       await refresh();
+      return { reply, failed };
     } catch (e) {
       setMessages((old) =>
         old.map((m) => (m.id === id ? { text: e.message } : m)),
       );
     } finally {
       setBusy(false);
-      if (window.matchMedia("(min-width: 801px)").matches)
+      if (!voiceSession && window.matchMedia("(min-width: 801px)").matches)
         input.current?.focus({ preventScroll: true });
     }
   }
@@ -196,6 +210,10 @@ export default function Home() {
     } finally {
       setBusy(false);
     }
+  }
+  function talk() {
+    setView("chat");
+    setPanel("voice");
   }
   function listen() {
     setView("chat");
@@ -285,6 +303,7 @@ export default function Home() {
               </span>
             </b>
             <button
+              title="Read typed chat replies aloud"
               aria-label="Toggle spoken replies"
               aria-pressed={voice}
               onClick={() => {
@@ -295,7 +314,15 @@ export default function Home() {
                 setVoice(!voice);
               }}
             >
-              {voice ? <Volume2 /> : <VolumeX />} Voice {voice ? "on" : "off"}
+              {voice ? <Volume2 /> : <VolumeX />}
+            </button>
+            <button
+              className="talkButton"
+              disabled={busy || listening || !data}
+              onClick={talk}
+            >
+              <AudioLines />
+              Talk to Genie
             </button>
             <button
               id="reset"
@@ -593,10 +620,20 @@ export default function Home() {
                 type="button"
                 id="mic"
                 disabled={listening}
-                aria-label="Voice input"
+                title="Dictate a message"
+                aria-label="Dictate a message"
                 onClick={listen}
               >
                 <Mic />
+              </button>
+              <button
+                className="compactVoice"
+                aria-label="Open voice mode"
+                type="button"
+                disabled={busy || listening || !data}
+                onClick={talk}
+              >
+                <AudioLines />
               </button>
               <button id="send" disabled={!data || busy} aria-label="Send">
                 <ArrowUp />
@@ -749,6 +786,17 @@ export default function Home() {
           )}
         </aside>
       </main>
+      {panel === "voice" && (
+        <VoiceMode
+          send={send}
+          busy={busy}
+          cart={cart}
+          close={(type) => {
+            close();
+            if (type) requestAnimationFrame(() => input.current?.focus());
+          }}
+        />
+      )}
       {["profile", "signup", "login"].includes(panel) && (
         <Account
           initial={panel}
