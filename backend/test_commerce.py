@@ -21,6 +21,21 @@ class Checks(unittest.TestCase):
     def call(self, name, t=0, **kwargs):
         return run(self.s, name, kwargs, t)
 
+    def test_original_catalogue_excludes_simulated_ids(self):
+        self.s["profile"]["city"] = "Pune"
+        self.assertEqual(
+            self.call("search_restaurants", cuisine="Biryani")["restaurants"], []
+        )
+        self.s["profile"]["demo_branches"] = True
+        restaurant = self.call("search_restaurants", cuisine="Biryani")["restaurants"][
+            0
+        ]
+        self.s["profile"]["demo_branches"] = False
+        with self.assertRaises(Problem):
+            self.call("get_menu", restaurant_id=restaurant["id"])
+        with self.assertRaises(Problem):
+            self.call("add_to_cart", dish_id=restaurant["dishes"][0]["id"])
+
     def test_expiry_and_edits(self):
         self.call("add_to_cart", dish_id="D0001")
         cid = self.call("preview_order")["confirmation_id"]
@@ -145,3 +160,43 @@ class ModelAdapter(unittest.IsolatedAsyncioTestCase):
             post.side_effect = httpx.ReadTimeout("timeout")
             self.assertEqual(await interpret("do dosa", events.append), {})
             self.assertIn("notice", events[-1])
+
+    async def test_gateway_identity_stays_out_of_chat(self):
+        import json
+        import os
+        from unittest.mock import AsyncMock, patch
+
+        import httpx
+
+        from .agent import interpret
+
+        events = []
+        intent = {
+            "query": "dosa",
+            "quantity": 1,
+            "max_price": None,
+            "max_eta": None,
+            "clarify": False,
+            "exclude_allergens": [],
+        }
+        with (
+            patch.dict(os.environ, {"VERCEL": "1"}, clear=True),
+            patch.object(httpx.AsyncClient, "post", new_callable=AsyncMock) as post,
+        ):
+            post.return_value = httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": json.dumps(intent)}}],
+                    "usage": {"total_tokens": 45},
+                },
+                request=httpx.Request("POST", "https://example.org"),
+            )
+            self.assertEqual(
+                await interpret("dosa", events.append, "fixture-identity"), intent
+            )
+            self.assertEqual(
+                post.call_args.kwargs["headers"]["Authorization"],
+                "Bearer fixture-identity",
+            )
+            self.assertNotIn("fixture-identity", str(events))
+            self.assertEqual(events[0]["usage"]["total_tokens"], 45)

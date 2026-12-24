@@ -107,6 +107,67 @@ async def gateway_intent(token, message, emit):
         return result.model_dump()
 
 
+def model_error(response):
+    # Never forward raw provider responses, request headers or account identifiers.
+    message = response.text.lower()
+    for markers, reason in [
+        (
+            (
+                "insufficient_quota",
+                "insufficient_balance",
+                "credits",
+                "billing",
+                "payment required",
+            ),
+            "Model credits unavailable",
+        ),
+        (
+            (
+                "verify your",
+                "verification required",
+                "verify account",
+                "identity verification",
+            ),
+            "Account verification required",
+        ),
+        (("terms of service", "accept the terms"), "Provider terms required"),
+        (("rate_limit", "rate limit", "resource_exhausted"), "Model quota reached"),
+        (
+            ("not enabled", "enable ai gateway", "not activated"),
+            "Model access disabled",
+        ),
+        (
+            (
+                "invalid_api_key",
+                "invalid api key",
+                "api key not valid",
+                "invalid token",
+                "invalid_token",
+                "unauthorized",
+            ),
+            "Model authentication failed",
+        ),
+        (
+            ("region", "country", "location is not supported"),
+            "Model unavailable in this region",
+        ),
+        (
+            (
+                "not allowed",
+                "access denied",
+                "forbidden",
+                "permission_denied",
+                "not authorized",
+                "permission denied",
+            ),
+            "Model access denied",
+        ),
+    ]:
+        if any(marker in message for marker in markers):
+            return reason
+    return "Model unavailable"
+
+
 async def interpret(message, emit, oidc=None):
     key = os.getenv("GEMINI_API_KEY")
     try:
@@ -147,7 +208,7 @@ async def interpret(message, emit, oidc=None):
     except httpx.HTTPStatusError as error:
         emit(
             {
-                "notice": f"Using local language rules. Gemini returned HTTP {error.response.status_code}."
+                "notice": f"Using local language rules. {model_error(error.response)} (HTTP {error.response.status_code})."
             }
         )
         return {}
