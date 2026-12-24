@@ -118,6 +118,10 @@ class Profile(Model):
 
 
 class Filters(Model):
+    dish_only: bool = Field(
+        False,
+        description="Match query against dish names only. Use for a specific food request.",
+    )
     query: str = ""
     cuisine: str = ""
     veg: bool = False
@@ -376,9 +380,12 @@ def search(p, f):
                 or not f.min_spice <= d["spice_level"] <= f.max_spice
             ):
                 continue
-            if any(
-                f.query.lower() in text.lower()
-                for text in [r["name"], r["cuisine"], d["name"]]
+            if f.query.lower() in d["name"].lower() or (
+                not f.dish_only
+                and any(
+                    f.query.lower() in text.lower()
+                    for text in [r["name"], r["cuisine"]]
+                )
             ):
                 rows.append(dict(d, eta_minutes=eta))
         rows.sort(key=lambda d: (-d["rating"], d["price"]))

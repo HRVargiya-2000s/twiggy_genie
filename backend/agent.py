@@ -555,6 +555,11 @@ async def turn(s, message, call, emit, oidc=None):
     remaining = cart["total"] - (target["quantity"] * target["price"] if swap else 0)
     filters = {
         "query": query,
+        "dish_only": bool(
+            query
+            and not (exact and query == exact["name"])
+            and query.lower() not in CUISINES
+        ),
         "cuisine": cuisine,
         "min_spice": 4 if hot else None,
         "max_spice": target["spice_level"] - 1

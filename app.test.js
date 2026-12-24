@@ -217,3 +217,15 @@ test("an ambiguous edit asks once and never guesses a cart line", async () => {
   assert.equal(answer.split("?").length, 2);
   assert.deepEqual((await call("view_cart")).structuredContent, before);
 });
+test("a dish request cannot match only a restaurant name", async () => {
+  const { token } = await connect({
+    ...profile,
+    allergens: ["peanut"],
+    budget: 400,
+  });
+  await post("/api/chat", { message: "Order a dosa under ₹400" }, token);
+  const cart = await post("/api/view_cart", {}, token);
+  assert.equal(cart.items.length, 1);
+  assert.match(cart.items[0].name, /dosa/i);
+  assert(cart.total <= 400);
+});
