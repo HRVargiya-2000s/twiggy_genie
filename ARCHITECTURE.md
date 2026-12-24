@@ -44,10 +44,16 @@ Native clients can omit Origin. Browser requests with an Origin must match the s
 
 A request_id on an edit protects against ambiguous network retries. It is recorded with the cart in the same revision-checked write. Duplicate IDs among the last 100 successful edits are rejected. A client can read the cart to resolve the outcome. A search does not change cart policy. The add operation merges explicit constraints into the cart, preserving the tighter price, time and diet limits and combining allergen exclusions.
 
+## Runtime model and catalog selection
+
+A server-side Gemini credential takes precedence over the Vercel gateway. The gateway uses a configured key or the function's request-scoped Vercel identity. Only the fixed gateway URL receives that identity. The chat trace contains provider usage and a sanitized failure category. Provider error bodies stay out of chat. A failed model call falls back to local parsing.
+
+The standard catalog uses only the supplied locations. The optional demo profile mirrors open menus for missing cuisines. A separate ID namespace prevents collisions. Visibility is enforced at search, menu lookup, contribution, cart mutation and checkout. The demo test suite reports results separately from the reference evaluation.
+
 ## Safety and delivery
 
 - The catalogue is seeded from the supplied JSON with original IDs. Restaurant descriptions are stripped during loading. The model receives the user's food request only. It cannot see tool credentials or approve payments.
-- Optional Gemini extraction returns a Pydantic-validated search suggestion. Local language rules remain available without an API key. The agent handles quantity changes, swaps, refusals, alternatives and consent in code. Unknown catalogue allergens fail closed. Label quality limits all allergy decisions.
+- Direct Gemini or Vercel AI Gateway extraction returns a Pydantic-validated search suggestion. Local language rules remain available without an API key. The agent handles quantity changes, swaps, refusals, alternatives and consent in code. Unknown catalogue allergens fail closed. Label quality limits all allergy decisions.
 - The restaurant must be open according to is_open and in the profile city. Jain requires vegetarian and jain_friendly. Eggetarian allows veg and egg. The cart checks restrictions again on each edit and at placement.
 - Travel time equals great-circle distance in kilometres times three minutes per kilometre, rounded up. Coordinates default to city centre. A free-text address alone does not provide geocoding. The slowest item determines cart ETA because preparation is parallel. Restaurant results show the fastest matching ETA and up to four sample dishes. get_menu returns the complete matching menu.
 - Explicit meal limits persist across quantity edits and group additions. The saved profile budget is a soft threshold. Exceeding it or ₹2,000 requires extra confirmation.

@@ -18,3 +18,7 @@
 **What changed after a failed evaluation?** Pune lacked paneer biryani, so the first implementation returned a generic no-match message. The revised flow quotes an available alternative and asks before adding it. A follow-up test checks all three approvals. Case 5 remains a first-turn miss because no original biryani cart was created.
 
 **What would you improve next?** Validate the optional model with a separate language benchmark, add geocoding with user consent, and measure deployment latency separately. Be clear about the limited allergen labels and the city-centre ETA fallback.
+
+## Showing unavailable dishes honestly
+
+Start with the original catalog. Ask for chicken biryani for two in Delhi. Explain why the agent asks before adding a different meal. Open the city button, select **Include simulated branches**, save and repeat. Point out the Demo label and the two servings in the preview. The extra branch demonstrates the ordering flow separately from the original score. Expand the tool trace to identify the parser that handled the request.

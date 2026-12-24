@@ -12,6 +12,20 @@ Order a simulated meal through a web chat or a remote MCP client. The Next.js Ap
 
 [Mobile screenshot](docs/mobile.png)
 
+## Try the five unavailable requests
+
+The original catalog is the default for the app, MCP and the 40-intent evaluation. To see the missing meals in a separate simulation, select the city button, choose **Restaurant catalog → Include simulated branches** and save. Changing preferences clears the current cart. MCP users can opt in by adding `"demo_branches":true` to a new evaluation profile.
+
+The demo copies the first open menu for each missing cuisine into a clearly labeled branch at the city centre. These branches have separate IDs beginning with `SIM-`. They are simulated locations, not availability claims about the original restaurants. Original profiles cannot open those menus or add their dishes by ID.
+
+| Sample | Profile | Request | Verified demo preview |
+| --- | --- | --- | --- |
+| 5 | Pune, vegetarian, ₹400 budget | Order 10 paneer biryanis for the office | 10 × Paneer Biryani, ₹2,860. A first yes asks again |
+| 15, 29 | Delhi or Pune, non-veg | Chicken biryani for two | 2 × Hyderabadi Chicken Biryani, ₹456 |
+| 20, 34 | Mumbai or Hyderabad, vegetarian, tree_nut allergy | A dessert under 150 | Gulab Jamun, ₹148 |
+
+All five reached previews in the deployed simulation with local parsing. Reproduce with `BASE_URL=https://twiggygenie-khaki.vercel.app node --test demo.test.js`. These checks are separate from the original first-turn score. They never approve a final purchase.
+
 ## Run locally
 
 Install Node.js 24, npm and Python 3.12. Run these commands in a terminal. On Windows, use `py -3.12` for the first Python command and `.venv\Scripts\python.exe` for the second.
@@ -81,7 +95,7 @@ npm run eval
 
 Run `npm run test:mcp` for the 15 MCP checks alone. To exercise the public deployment, run `BASE_URL=https://twiggygenie-khaki.vercel.app npm run test:mcp`. This creates fresh guest accounts and simulated orders, then signs out. These project tests are independent of the competition's hidden tests.
 
-The full suite includes eight Python checks, one browser-client recovery test, eleven integration tests and fifteen dedicated MCP checks. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
+The full suite includes ten Python checks, one browser-client recovery test, eleven integration tests, fifteen dedicated MCP checks and five opt-in simulation checks. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
 
 | Local run | Result |
 | --- | ---: |
@@ -89,7 +103,7 @@ The full suite includes eight Python checks, one browser-client recovery test, e
 | Measured constraint violations | 0 |
 | Mean agent tool calls | 2.8 |
 | Accepted alternatives matching a safe preview | 4/4 |
-| Mean local chat latency | 1055.125 ms |
+| Mean local chat latency | 291.45 ms |
 | Model API cost | USD 0 |
 
 This run used local language rules with no Gemini key. Timing covers the chat round trip without UI pacing, excluding account creation and verification. The checks cover diet, profile allergens, explicit total limits, open restaurants, city and premature ordering. The score uses heuristics for expected dialogue, spice, ETA, cuisine and quantity. It does not estimate hidden-test performance. Separate tests cover follow-up confirmations and direct MCP calls.
@@ -100,7 +114,13 @@ Cases 5, 15 and 29 requested biryani in Pune or Delhi without an open matching r
 
 Production runs on Vercel with a Neon PostgreSQL database. For another deployment, import this repository as a Next.js project with the root directory unchanged. The Python ASGI function and rewrites are in api/index.py and vercel.json. Install Python dependencies from requirements.txt. The production build needs both runtimes. Connect a pooled PostgreSQL database such as Neon and supply DATABASE_URL or POSTGRES_URL in Vercel's private environment settings. Use a dedicated database. The server fails closed when a Vercel deployment has no database. Use Node 24. After deploying, check /health, create a test token and repeat the Inspector flow against the public URL. The judges must be able to reach the production endpoint without Vercel login.
 
-Optional GEMINI_API_KEY enables a Gemini 2.5 Flash structured intent parser. This sends search messages to Google, with no access to tokens or tool execution. The order and confirmation decisions stay in code. Without a key or when parsing fails, Genie uses local rules. Set any local secrets in the shell environment before starting the project. GEMINI_MODEL overrides the default model. Live Gemini parsing remains unverified. The production smoke test checked guest authentication, the MCP handshake, all eight tool definitions and a cart shared between chat and MCP. Both SQLite and a local PostgreSQL server passed the integration suite. With model usage, results include returned usage metadata and leave monetary cost unknown. Do not commit secrets.
+Gemini is used only for structured intent extraction. Search text is sent to Google, directly or through Vercel AI Gateway. Keep secrets in server environment settings. The server first checks `GEMINI_API_KEY` (default model `gemini-2.5-flash`, configurable via `GEMINI_MODEL`), then `AI_GATEWAY_API_KEY`, then Vercel's short-lived runtime identity for `google/gemini-2.5-flash-lite`. After changing Production environment variables, redeploy. Model calls may incur provider charges. The service validates model output before using it. A model cannot approve an order.
+
+For an explicit live check, run `node scripts/check-gemini.mjs` (defaults to this deployment, accepts BASE_URL). This uses one model request with a fresh guest account and verifies provider usage, a safe preview and no order. It fails on fallback.
+
+Expand the chat trace to check which parser handled a search. **Gemini** requires a validated response. **Local** means no model result was used. An HTTP 403 indicates a provider access refusal. A successful cart preview alone does not prove model access. The automated local tests run without external credentials.
+
+The production smoke test checked guest authentication, the MCP handshake, all eight tool definitions and a cart shared between chat and MCP. Both SQLite and a local PostgreSQL server passed the integration suite. With model usage, results include returned usage metadata and leave monetary cost unknown. Do not commit secrets.
 
 ## Scope and credits
 

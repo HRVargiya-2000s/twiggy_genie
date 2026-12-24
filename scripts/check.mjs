@@ -48,6 +48,7 @@ try {
     testing
       ? [
           "--test",
+          "--test-concurrency=1",
           "app.test.js",
           "client.test.js",
           "mcp.test.js",
