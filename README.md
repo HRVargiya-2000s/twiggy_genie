@@ -1,34 +1,195 @@
-# Twiggy Genie
+<div align="center">
+  <img src="public/genie.svg" width="112" alt="Twiggy's smiling chef mascot">
+  <h1>Twiggy Genie</h1>
+  <p><strong>Order food by chat, voice or an MCP client.</strong><br>One cart follows you from the first suggestion to the final confirmation.</p>
+  <p>India AI Open · Round 2 · AI Engineer<br>Submitted by <a href="https://github.com/HRVargiya-2000s"><strong>Hiren Vargiya</strong></a></p>
+  <p>
+    <a href="https://twiggygenie-khaki.vercel.app"><img alt="Open live demo" src="https://img.shields.io/badge/Open_live_demo-E65319?style=for-the-badge"></a>
+    <a href="https://twiggygenie-khaki.vercel.app/api/docs"><img alt="API reference" src="https://img.shields.io/badge/API_reference-203C30?style=for-the-badge"></a>
+    <a href="ARCHITECTURE.md"><img alt="Architecture" src="https://img.shields.io/badge/Architecture-35465B?style=for-the-badge"></a>
+  </p>
+  <p><a href="#try-it-in-one-minute">Quick demo</a> · <a href="#connect-an-mcp-client">MCP setup</a> · <a href="#evaluation">Evaluation</a> · <a href="#run-locally">Local setup</a> · <a href="WALKTHROUGH.md">Walkthrough</a></p>
+</div>
 
-[Open the live app](https://twiggygenie-khaki.vercel.app) · [API reference](https://twiggygenie-khaki.vercel.app/api/docs) · [Health check](https://twiggygenie-khaki.vercel.app/health)
+[![Genie chat with meal suggestions, a live cart and a voice conversation button](docs/desktop.png)](https://twiggygenie-khaki.vercel.app)
 
-**Streamable HTTP MCP endpoint** `https://twiggygenie-khaki.vercel.app/mcp`
+> **120 restaurants · 3,000 dishes · 6 cities · 8 MCP tools**
+> Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune. All orders are simulated. No payments or deliveries occur.
 
-Order a simulated meal through a web chat or a remote MCP client. The Next.js App Router interface talks to a Python FastAPI backend. The chat agent and remote clients share the same eight MCP tools and account state. The catalogue contains the supplied 120 restaurants and 3,000 dishes in six Indian cities. No payments or deliveries occur.
+## Try it in one minute
 
-[Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md) · [Evaluation report](results.json) · [Dataset notes](data/README.md)
+[Open Genie](https://twiggygenie-khaki.vercel.app) as a guest. The default profile is vegetarian, in Bengaluru, with a ₹500 meal budget. Start with the first request from the [supplied evaluation set](data/intents.json).
 
-![Twiggy Genie ordering screen](docs/desktop.png)
+> **You** · Order something spicy under ₹300 that arrives in 30 minutes, no peanuts. I am vegetarian.
+>
+> **Genie** · 1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 · ₹272 · 20 min. Place this order? Reply yes to confirm.
 
-[Mobile screenshot](docs/mobile.png)
+That preview comes from [the recorded run](results.json). Expand **MCP calls** to inspect which tools ran and how long they took. Then try these follow-ups.
 
-## Try the five unavailable requests
+| Say or type | What to watch for |
+| --- | --- |
+| “Make it two.” | Two portions would cost ₹544. The original ₹300 limit still applies, so the cart stays unchanged. |
+| “Preview.” | Genie reads the cart again and issues a fresh confirmation. |
+| “Yes.” | In text chat, the reviewed order is placed. Open **Orders** to follow it. |
+| “Track my order.” | Chat and the order panel show the same status. Cancel while the order is still placed or accepted. |
 
-The original catalog is the default for the app, MCP and the 40-intent evaluation. To see the missing meals in a separate simulation, select the city button, choose **Restaurant catalog → Include simulated branches** and save. Changing preferences clears the current cart. MCP users can opt in by adding `"demo_branches":true` to a new evaluation profile.
+**Why the two budgets matter** · “Under ₹300” is a hard limit for this cart. The ₹500 saved in the profile is a warning threshold. Spending above the saved budget or ₹2,000 requires another confirmation.
 
-The demo copies the first open menu for each missing cuisine into a clearly labeled branch at the city centre. These branches have separate IDs beginning with `SIM-`. They are simulated locations, not availability claims about the original restaurants. Original profiles cannot open those menus or add their dishes by ID.
+## Talk to Genie
 
-| Sample | Profile | Request | Verified demo preview |
-| --- | --- | --- | --- |
-| 5 | Pune, vegetarian, ₹400 budget | Order 10 paneer biryanis for the office | 10 × Paneer Biryani, ₹2,860. A first yes asks again |
-| 15, 29 | Delhi or Pune, non-veg | Chicken biryani for two | 2 × Hyderabadi Chicken Biryani, ₹456 |
-| 20, 34 | Mumbai or Hyderabad, vegetarian, tree_nut allergy | A dessert under 150 | Gulab Jamun, ₹148 |
+<div align="center">
+  <img src="docs/mobile.png" width="29%" alt="Mobile chat and meal suggestions">
+  &nbsp;&nbsp;
+  <img src="docs/voice-mobile.png" width="32%" alt="Voice mode reading a dosa preview and waiting for spoken consent">
+</div>
 
-All five reached previews in the deployed simulation with local parsing and in a separate run with Gemini 3.5 Flash Lite. Reproduce with `BASE_URL=https://twiggygenie-khaki.vercel.app node --test demo.test.js`. These checks are separate from the original first-turn score. They never approve a final purchase.
+Tap **Talk to Genie**, allow microphone access and say “Hey Genie, order a dosa under 400 rupees.” Genie shows a live transcript, reads its reply aloud and listens for the next turn.
+
+- **Choose a dish** with “show options under ₹300” and “first one”. Basic Hinglish phrases such as “kuch teekha 300 ke andar” also work in chat.
+- **Approve a voice preview** with “Yes, place order.” For a higher total, say “Yes, review total” and then “Yes, confirm total” when prompted. A bare “yes” cannot place a voice order.
+- **Control the conversation** with Interrupt, Pause, Type or End. Say “stop listening” to close the voice session. Ending the session leaves submitted requests intact.
+
+[Desktop voice preview](docs/voice-desktop.png) · Voice mode uses Indian English and browser speech services over HTTPS or localhost. Browser support varies. Your browser may process audio online. Twiggy receives text. Speech recognition does not authenticate a speaker.
+
+<details>
+<summary><strong>More ways to try the app</strong> · menus, group orders and repeat meals</summary>
+
+- **Explore → Ask Genie** checks a dish’s price, spice, ETA and listed allergens before adding it. Switch between Explore, Orders and chat without losing the conversation. Phones have a dedicated Cart tab.
+- **Start a group order → Create invite link** lets another user in the same city contribute for 30 minutes. Both profiles and the host’s budget apply. Only the host can check out. The host can revoke the link.
+- **“My usual”** previews the latest non-cancelled order in an empty cart. Suggestions can use Indian local time to favour breakfast, lunch, snacks or dinner.
+- **Delivery & preferences** changes city, diet, allergens, address and budget. Saving clears the cart and ends sharing. **Sign in → Create an account** starts a separate profile. Guest orders stay with the guest.
+- The small microphone dictates a message for review. The speaker button reads typed-chat replies aloud.
+
+</details>
+
+## Connect an MCP client
+
+| Setting | Value |
+| --- | --- |
+| Endpoint | `https://twiggygenie-khaki.vercel.app/mcp` |
+| Transport | Streamable HTTP, stateless POST |
+| Authentication | `Authorization: Bearer YOUR_TOKEN` |
+| Service checks | [Health](https://twiggygenie-khaki.vercel.app/health) · [OpenAPI](https://twiggygenie-khaki.vercel.app/api/docs) |
+
+### 1. Create a test user
+
+Every `POST /api/eval/token` creates an isolated guest with its own cart and orders. For a local run, change `BASE` to `http://localhost:3000`.
+
+```sh
+BASE=https://twiggygenie-khaki.vercel.app
+curl -fsS "$BASE/api/eval/token" \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+The response is `{"token":"..."}`. Keep it private. Sessions last 24 hours. Supported diets are `veg`, `jain`, `eggetarian` and `nonveg`.
+
+### 2. Connect and discover the tools
+
+```sh
+npx @modelcontextprotocol/inspector
+```
+
+Select **Streamable HTTP**, paste the endpoint and add the bearer header. Connect, then select **List Tools**. Use the Inspector proxy if the browser blocks a direct connection. Opening `/mcp` in a browser sends GET and does not run the MCP handshake.
+
+### 3. Walk through an order
+
+The examples use the Bengaluru test profile above. A client should always use IDs returned by the current search, menu and preview.
+
+| Tool | Example input | Result |
+| --- | --- | --- |
+| `search_restaurants` | `{"query":"dosa","dish_only":true,"max_price":400}` | Open local kitchens and up to four matching dishes each |
+| `get_menu` | `{"restaurant_id":"R001"}` | Menu filtered by the user’s profile |
+| `add_to_cart` | `{"dish_id":"D0001","quantity":1,"max_total":400}` | Updated cart with a hard ₹400 limit |
+| `view_cart` | `{}` | Quantities, total, ETA and budget flags |
+| `preview_order` | `{}` | A five-minute quote and a user-bound `confirmation_id` |
+| `place_order` | `{"confirmation_id":"FROM_PREVIEW"}` | A simulated order, only after approval |
+| `track_order` | `{}` | Latest status, or pass an `order_id` |
+| `cancel_order` | `{"order_id":"FROM_ORDER"}` | Cancellation during `PLACED` or `ACCEPTED` |
+
+> [!IMPORTANT]
+> Show the preview and wait for explicit consent. If `requires_extra_confirmation` is true, ask again before sending `confirm_high_value: true`. The server validates the quote and flag. A third-party assistant is responsible for obtaining the user’s consent.
+
+**Try a rejected order** · Preview the cart, remove the dish with `{"dish_id":"D0001","quantity":0}`, then try the old confirmation ID. Checkout must fail. The same protection applies to expired, replaced, reused and other users’ previews.
+
+<details>
+<summary><strong>Client integration notes</strong> · filters, retries and REST routes</summary>
+
+- For two portions within ₹500 and 35 minutes, search with `{"quantity":2,"max_total":500,"max_eta":35}`. Search is read-only. Pass those limits again on `add_to_cart` to enforce them across later edits. Extra `diet` and `exclude_allergens` restrictions can only tighten the profile.
+- Use `mode: "set"` to change quantity, zero to remove, or `replace_dish_id` to swap. Each cart holds food from one restaurant.
+- Give each edit a unique `request_id`. Reuse it only when retrying that edit. The server rejects duplicates among the last 100 successful IDs. Read `view_cart` to reconcile an uncertain result.
+- REST clients can call `POST /api/TOOL_NAME` with the same arguments and bearer token. Other endpoints include `POST /api/signup`, `/api/login`, `/api/logout`, `/api/chat`, `GET /api/me`, `GET /api/events` and `PUT /api/profile`. Signup requires an email, a password of at least 10 characters and an address. Provide both `lat` and `lng` or omit both.
+
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Next.js chat and voice"] --> B["Python dialogue controller"]
+    B -->|In-process MCP| D["8 typed tools"]
+    C["External assistant"] -->|Streamable HTTP| D
+    D --> E["Commerce rules"]
+    E --> F[("PostgreSQL or SQLite")]
+    E --> G["Supplied menus"]
+    B -.->|Intent extraction| H["Gemini"]
+    style D fill:#fff0e5,stroke:#e65319,color:#702608
+    style E fill:#e8f4eb,stroke:#346749,color:#183d27
+```
+
+| Responsibility | Implementation |
+| --- | --- |
+| Dialogue | [Genie](backend/agent.py) asks clarifying questions, interprets edits and handles consent. Gemini returns validated search fields. Local rules handle fallback. |
+| Tool access | [Python MCP SDK](backend/tools.py) exposes typed schemas and binds each request to an authenticated account. The web agent uses the same registry. |
+| Checkout | [Commerce service](backend/commerce.py) checks city, opening status, diet, allergens, limits and the exact quoted cart. Restaurant descriptions are stripped before they reach the agent. |
+| Persistence | [Storage adapter](backend/store.py) uses revision-checked writes so concurrent edits cannot silently overwrite each other. |
+| Live updates | [FastAPI](backend/main.py) streams chat, tool activity, group cart edits and simulated order updates through server-sent events. |
+
+**Delivery simulation** · `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. Each stage advances after 30 seconds. ETA uses the slowest item’s prep time plus three minutes per kilometre of travel, rounded up. A profile without coordinates uses the city centre.
+
+[Read the architecture and safety decisions →](ARCHITECTURE.md)
+
+## Evaluation
+
+[View all 40 results](results.json) · [Evaluation script](eval.js) · [MCP contract tests](mcp.test.js)
+
+| Original dataset · local run | Result |
+| --- | ---: |
+| First-turn success | **35 / 40 (87.5%)** |
+| Measured constraint violations | **0** |
+| Mean tool calls per request | 2.8 |
+| Mean chat latency | 144.175 ms |
+| Model API cost using local rules | USD 0 |
+| Accepted alternatives that produced a safe preview | 4 / 4 |
+
+The evaluator creates fresh users, sends each supplied request over HTTP, reads the streamed tool trace and checks the saved cart and orders. Timing excludes account creation, verification, UI pacing and follow-up turns. The checks use the expected outcomes and heuristics for dialogue, dish, quantity, spice and ETA. The measured score does not predict hidden-test results. Live Gemini usage may incur charges.
+
+### What happened in the five missed cases?
+
+| Cases | Request | Outcome with the supplied menus |
+| --- | --- | --- |
+| 5, 15, 29 | Paneer or chicken biryani in Pune or Delhi | No open matching kitchen. Genie quoted an alternative and waited for consent. |
+| 20 | Dessert under ₹150 in Mumbai, avoiding tree nuts | No qualifying dessert kitchen. Genie offered a different snack. |
+| 34 | Same dessert request in Hyderabad | No suitable alternative within the limit. Genie asked for another choice. |
+
+All five remain misses. The evaluator separately accepted four alternatives and checked that each matched the quoted quantity and price, respected constraints and stopped at preview.
+
+<details>
+<summary><strong>Optional simulation</strong> · see the five missing meals without changing the baseline</summary>
+
+Choose **City → Restaurant catalog → Include simulated branches** or pass `"demo_branches":true` when creating a test profile. This copies the first open menu for each missing cuisine into a clearly labeled demo branch at the city centre. These locations have separate `SIM-` IDs. The original profiles cannot open these menus or add their dishes.
+
+All five reached previews in this separate simulation. The Pune office order was ₹2,860 for ten paneer biryanis and required extra approval. The two chicken biryani orders were ₹456 each. Both dessert previews were ₹148.
+
+```sh
+BASE_URL=https://twiggygenie-khaki.vercel.app node --test demo.test.js
+```
+
+</details>
 
 ## Run locally
 
-Install Node.js 24, npm and Python 3.12. Run these commands in a terminal. On Windows, use `py -3.12` for the first Python command and `.venv\Scripts\python.exe` for the second.
+Use **Node.js 24**, **npm** and **Python 3.12**. The default setup uses SQLite and local language rules, so you can start without cloud credentials.
 
 ```sh
 git clone https://github.com/HRVargiya-2000s/twiggy_genie.git
@@ -36,107 +197,48 @@ cd twiggy_genie
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 npm ci
-npm run build
-npm start
+npm run dev
 ```
 
-Open http://localhost:3000. For development, use `npm run dev` in place of build and start. Both launchers start Python on 127.0.0.1:8310 and Next.js on port 3000. The API reference is at http://localhost:3000/api/docs. The guest starts as a vegetarian in Bengaluru with a ₹500 default budget. Use **Edit delivery & preferences** to change it. **Sign in → Create an account** saves an independent profile. Guest orders do not transfer. Sessions last 24 hours and the browser stores the token in session storage.
+Open [localhost:3000](http://localhost:3000). The launcher starts Next.js on port 3000 and FastAPI on 8310. For a production build, stop development mode and run `npm run build`, then `npm start`. On Windows, use `py -3.12` and `.venv\Scripts\python.exe` for the two Python commands.
 
-Try “Order something spicy under ₹300 that arrives in 30 minutes, no peanuts.” Review the item, total and ETA. Type “yes” to order or edit the cart. Say “track my order” or “cancel my order”. The small microphone dictates into the message box for review. The speaker button reads typed-chat replies aloud.
+### Verify the implementation
 
-## Talk to Genie
+| Command | Coverage |
+| --- | --- |
+| `npm test` | **50 passing checks** across Python, browser-client logic, HTTP integration, MCP and demo branches |
+| `npm run test:mcp` | 15 contract checks using the official TypeScript client against the Python server |
+| `npm run eval` | Replays all 40 supplied intents and writes `results.json` |
+| `BASE_URL=https://twiggygenie-khaki.vercel.app npm run test:mcp` | Tests the public endpoint with fresh guest accounts and simulated orders |
+| `node scripts/check-gemini.mjs` | Checks live Gemini usage and a safe preview. Fails if local fallback handles the request |
 
-Tap **Talk to Genie** in the chat toolbar and allow microphone access. Try “Hey Genie, order a dosa under 400 rupees”, then “make it two” or “show options under ₹300”. Say “first one” to select a suggestion. The transcript stays in chat after the voice window closes.
+The 50 checks include 11 Python tests, 4 browser-client tests, 15 integration tests, 15 dedicated MCP tests and 5 demo scenarios. Local checks use temporary SQLite databases. Speech tests use simulated browser events. Run these commands sequentially because the local test runners share a port.
 
-- The browser listens for one turn, sends the final transcript, reads the reply and listens again. **Interrupt** stops playback and opens the mic. **Pause** stops listening. **Type** returns to the message box.
-- After hearing a checkout preview say **Yes, place order** or **No**. For a total above the saved budget or ₹2,000, say **Yes, review total**, then **Yes, confirm total** after the follow-up. A bare yes cannot submit a voice order. The orders are simulated.
-- Say **Stop listening**, tap **End**, press Escape or leave the tab to end the voice session. Ending the session does not cancel an already submitted request. Ask for a new preview in a new voice session.
-- Use a browser with Web Speech recognition and synthesis, such as supported versions of Chrome on HTTPS or localhost. The mode uses Indian English and the device's voices. Your browser may send audio to its recognition service. Twiggy receives text, not microphone recordings. Speech recognition is not speaker authentication. Use text in noisy environments or when microphone access is blocked.
+<details>
+<summary><strong>Deploy on Vercel</strong> · environment variables and troubleshooting</summary>
 
-[Desktop voice mode](docs/voice-desktop.png) · [Mobile order preview](docs/voice-mobile.png)
+Import the repository as a Next.js project using the repository root. The Python entry point is [api/index.py](api/index.py). [vercel.json](vercel.json) routes the API and MCP requests. The hosted app uses Neon PostgreSQL.
 
-Local storage uses SQLite in `twiggy.sqlite`. No external services are required. Set `DATABASE_URL` to use a PostgreSQL database with permission to create tables. The JSON catalogue loads directly at startup. IDs remain unchanged.
+| Server setting | Purpose |
+| --- | --- |
+| `DATABASE_URL` or `POSTGRES_URL` | Required on Vercel. Use a dedicated pooled PostgreSQL database with table creation privileges. Local runs default to SQLite. |
+| `GEMINI_API_KEY` | Optional direct Gemini access for intent extraction. Search text is sent to Google. |
+| `GEMINI_MODEL` | Optional model override. The default is `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` on HTTP 404 unless pinned. |
+| `AI_GATEWAY_API_KEY` | Optional Vercel AI Gateway access when a direct Gemini key is absent. The server can also use Vercel’s runtime identity. |
 
-## Connection troubleshooting
+Keep secrets in server environment settings. Redeploy after changing production variables. Confirm that `/health` returns `{"ok":true}` without a Vercel sign-in, then repeat the MCP setup above.
 
-Start both services from the project root with `npm run dev`. Running `next dev` directly starts only the web app. Visit http://localhost:3000/health and look for `{"ok":true}`. This checks the database through the same Next.js proxy that serves the app. If the page failed during startup, choose **Retry connection**. If checkout was interrupted, check your latest order before confirming again.
+- **Local connection error** · Use `npm run dev` from the project root. Running Next.js alone leaves FastAPI offline.
+- **Model fallback** · Expand the chat trace. Gemini appears only after validation. Local indicates that the parser used local rules.
+- **Interrupted checkout** · Check the latest order and cart before retrying.
+- **Hosted evaluation** · `BASE_URL=https://your-host npm run eval` creates 40 users on the target host and may incur model charges. The report records provider usage when available and leaves unknown costs unset.
 
-## Try the features
-
-- **Genie chat**, **Explore** and **Orders** share one conversation and message box. On phones, use **Cart** to check your items and budget. On desktop the cart stays alongside the conversation.
-- Open **Explore**, choose a restaurant and tap **Ask Genie** next to a dish. The assistant checks its menu, price, ETA, spice level and listed allergens. Accepting the suggestion adds one serving for review. It still needs checkout confirmation.
-- Ask “check my cart” to see the total and listed allergens, “my preferences” to review your profile or “what can you do?” for tips. A menu label cannot guarantee that a meal is free of cross-contact.
-- Ask “suggest something spicy under ₹300” and follow up with “first one”. Suggestions use Indian time to prefer breakfast, lunch, snack or dinner options. “Kuch teekha 300 ke andar” and “haan” also work.
-- Choose **Start a group order → Create invite link**. Open the link in another browser or browser profile. Friends can contribute one item at a time from the same city. The link is valid for 30 minutes. The host can revoke it at any time. Both profiles, the host’s budget and the single-restaurant rule apply. Checkout stays with the host.
-- After placing an order, watch the status in the chat and cart. Ask for “my usual” with an empty cart to review the last non-cancelled order again.
-
-## Connect a real MCP client
-
-Create a new, isolated evaluation profile. For local testing, change BASE to http://localhost:3000.
-
-```sh
-BASE=https://twiggygenie-khaki.vercel.app
-curl -sS "$BASE/api/eval/token" -H 'Content-Type: application/json' \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-```
-
-The response is `{"token":"..."}`. Keep it private. Run `npx @modelcontextprotocol/inspector`, select Streamable HTTP, use `https://twiggygenie-khaki.vercel.app/mcp`, set the Authorization header to `Bearer YOUR_TOKEN` and connect. A browser-based client may need the Inspector proxy. The server accepts stateless POST requests. GET streams are optional in this transport and return 405.
-
-| Tool | Example arguments | Behavior |
-| --- | --- | --- |
-| search_restaurants | `{"cuisine":"South Indian","veg":true,"max_eta":45,"min_rating":4,"max_price":400}` | Local restaurants with up to four safe matches each |
-| get_menu | `{"restaurant_id":"R001"}` | Filtered full menu |
-| add_to_cart | `{"dish_id":"D0001","quantity":1}` | Add, use mode set for edits, quantity zero to remove, or replace_dish_id for swaps |
-| view_cart | `{}` | Quantities, total, ETA and budget flags |
-| preview_order | `{}` | Show the summary and retain confirmation_id for five minutes |
-| place_order | `{"confirmation_id":"FROM_PREVIEW"}` | Only after consent. If requires_extra_confirmation is true, ask again and include confirm_high_value set to true |
-| track_order | `{}` | Latest order by default, accepts order_id |
-| cancel_order | `{"order_id":"FROM_ORDER"}` | Allowed during PLACED or ACCEPTED |
-
-For “two portions within ₹500 and 35 minutes”, search with `{"quantity":2,"max_total":500,"max_eta":35}`. Search is read-only. Pass the limits again on `add_to_cart` with the selected dish ID. The service checks the whole cart on each edit, including later quantity changes. Optional `diet` and `exclude_allergens` can tighten the profile. Empty the cart before relaxing a meal limit.
-
-For each distinct edit, generate a unique `request_id` and reuse it on retries. The service remembers the last 100 successful IDs per account. If a retry is blocked, read `view_cart` to reconcile. A new preview, a successful edit or declining in Genie invalidates an earlier confirmation. Review again after a price or ETA change.
-
-The REST API also accepts POST /api/TOOL_NAME with the same arguments and bearer token. Other routes include POST /api/signup, /api/login, /api/logout, /api/chat, GET /api/me, GET /api/events and PUT /api/profile. Signup uses the profile fields plus email, password (10+ characters) and address. Optional lat and lng must be provided together. Profile changes clear the cart.
-
-## Tests and evaluation
-
-```sh
-npm test
-npm run eval
-```
-
-Run `npm run test:mcp` for the 15 MCP checks alone. To exercise the public deployment, run `BASE_URL=https://twiggygenie-khaki.vercel.app npm run test:mcp`. This creates fresh guest accounts and simulated orders, then signs out. These project tests are independent of the competition's hidden tests.
-
-The full suite includes eleven Python checks, four browser-client checks, fifteen integration tests, fifteen dedicated MCP checks and five opt-in simulation checks. It starts a real FastAPI listener and uses the official TypeScript MCP SDK client against the official Python SDK server. The model adapter test uses a fixture and simulated timeout. The evaluation creates fresh tokens, sends all 40 supplied messages through HTTP chat, consumes the streamed tool trace and checks cart and order state through /api/me. Local tests use a temporary SQLite database. To test an isolated running API directly use `BASE_URL=http://127.0.0.1:8310 node --test app.test.js`. The integration suite creates disposable profiles and a simulated order, so use a test database. To exercise a deployment use `BASE_URL=https://your-host npm run eval`. That creates 40 test users on that host.
-
-| Local run | Result |
-| --- | ---: |
-| Requests passing first-turn checks | 35/40 (87.5%) |
-| Measured constraint violations | 0 |
-| Mean agent tool calls | 2.8 |
-| Accepted alternatives matching a safe preview | 4/4 |
-| Mean local chat latency | 291.45 ms |
-| Model API cost | USD 0 |
-
-This run used local language rules with no Gemini key. Timing covers the chat round trip without UI pacing, excluding account creation and verification. The checks cover diet, profile allergens, explicit total limits, open restaurants, city and premature ordering. The score uses heuristics for expected dialogue, spice, ETA, cuisine and quantity. It does not estimate hidden-test performance. Separate tests cover follow-up confirmations and direct MCP calls.
-
-Cases 5, 15 and 29 requested biryani in Pune or Delhi without an open matching restaurant. Genie offers an alternative and waits for permission. Cases 20 and 34 requested a dessert in Mumbai or Hyderabad without a qualifying Desserts restaurant. The evaluator counts all five as misses. For four concrete alternatives, the evaluator separately replies yes, checks the quoted dish, quantity, total and constraints, and verifies that only a preview was created. Case 34 has no suitable alternative within the limit. Follow-up calls and time are excluded from first-turn averages. Case 6 references Spice House 7 while R007 is Dosa Junction 7. Genie asks for clarification. The MCP test independently checks that injected description text stays out of search results.
-
-## Vercel setup
-
-Production runs on Vercel with a Neon PostgreSQL database. For another deployment, import this repository as a Next.js project with the root directory unchanged. The Python ASGI function and rewrites are in api/index.py and vercel.json. Install Python dependencies from requirements.txt. The production build needs both runtimes. Connect a pooled PostgreSQL database such as Neon and supply DATABASE_URL or POSTGRES_URL in Vercel's private environment settings. Use a dedicated database. The server fails closed when a Vercel deployment has no database. Use Node 24. After deploying, check /health, create a test token and repeat the Inspector flow against the public URL. The judges must be able to reach the production endpoint without Vercel login.
-
-Gemini is used only for structured intent extraction. For specific food searches, Genie sets `dish_only` to keep restaurant names from matching unrelated dishes. Search text is sent to Google, directly or through Vercel AI Gateway. Keep secrets in server environment settings. The server first checks `GEMINI_API_KEY` (default `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` on HTTP 404 unless pinned via `GEMINI_MODEL`), then `AI_GATEWAY_API_KEY`, then Vercel's short-lived runtime identity for `google/gemini-2.5-flash-lite`. After changing Production environment variables, redeploy. Model calls may incur provider charges. The service validates model output before using it. A model cannot approve an order.
-
-For an explicit live check, run `node scripts/check-gemini.mjs` (defaults to this deployment, accepts BASE_URL). This uses one model request with a fresh guest account and verifies provider usage, a safe preview and no order. It fails on fallback.
-
-Expand the chat trace to check which parser handled a search. **Gemini** requires a validated response. **Local** means no model result was used. An HTTP 403 indicates a provider access refusal. A successful cart preview alone does not prove model access. The automated local tests run without external credentials.
-
-The production smoke test checked guest authentication, the MCP handshake, all eight tool definitions and a cart shared between chat and MCP. Both SQLite and a local PostgreSQL server passed the integration suite. With model usage, results include returned usage metadata and leave monetary cost unknown. Do not commit secrets.
+</details>
 
 ## Scope and credits
 
-The simulator advances one stage every 30 seconds. It uses dataset is_open flags. The free-text address is stored for display. Distances use supplied coordinates or a city-centre fallback. The app supports one restaurant per cart, basic Hindi transliteration such as “teekha” and “haan”, a last-order shortcut, and browser speech. Natural language coverage is limited, especially compound orders. The catalogue marks only seven allergen categories and cannot establish real-world food safety.
+The catalogue provides seven allergen categories. Unknown profile allergens block ordering. Menu labels cannot establish real-world cross-contact safety. The simulator uses the supplied opening flags, and typed addresses are not geocoded. Complex requests involving several dishes may need separate turns.
+
+**Submission by [Hiren Vargiya](https://github.com/HRVargiya-2000s)** · [Dataset notes](data/README.md) · [Demo and interview guide](WALKTHROUGH.md)
 
 [Challenge dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). Illustrative photos from Unsplash show [idli](https://images.unsplash.com/photo-1589301760014-d929f3979dbc), [curry](https://images.unsplash.com/photo-1603894584373-5ac82b2ae398) and [cake](https://images.unsplash.com/photo-1565958011703-44f9829ba187).
