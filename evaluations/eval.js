@@ -1,6 +1,6 @@
-import intents from "./data/intents.json" with { type: "json" };
+import intents from "../data/intents.json" with { type: "json" };
 import { writeFileSync } from "node:fs";
-import restaurants from "./data/restaurants.json" with { type: "json" };
+import restaurants from "../data/restaurants.json" with { type: "json" };
 const base = process.env.BASE_URL;
 const rows = [];
 for (const { id, text, profile, expect } of intents) {
@@ -117,4 +117,7 @@ const metrics = {
   failed: rows.filter((x) => !x.pass).map((x) => x.id),
 };
 console.log(metrics);
-writeFileSync("results.json", JSON.stringify({ metrics, rows }, null, 2));
+writeFileSync(
+  new URL("./results.json", import.meta.url),
+  JSON.stringify({ metrics, rows }, null, 2),
+);

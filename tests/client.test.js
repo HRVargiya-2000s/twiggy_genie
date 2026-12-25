@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openSession, api } from "./app/client.js";
+import { openSession, api } from "../app/client.js";
 
 test("a failed guest sign-in can reconnect, and an interrupted chat is never replayed", async (t) => {
   const originalStorage = globalThis.sessionStorage;
@@ -38,7 +38,7 @@ test("a failed guest sign-in can reconnect, and an interrupted chat is never rep
   mock.mock.restore();
 });
 
-import { createVoiceSession } from "./app/voice.js";
+import { createVoiceSession } from "../app/voice.js";
 function voiceFixture(t) {
   const events = [],
     sent = [],

@@ -3,8 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import dishes from "./data/dishes.json" with { type: "json" };
-import restaurants from "./data/restaurants.json" with { type: "json" };
+import dishes from "../data/dishes.json" with { type: "json" };
+import restaurants from "../data/restaurants.json" with { type: "json" };
 
 const base = process.env.BASE_URL;
 const endpoint = new URL("/mcp", base);

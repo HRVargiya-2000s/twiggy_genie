@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import intents from "./data/intents.json" with { type: "json" };
+import intents from "../data/intents.json" with { type: "json" };
 const base = process.env.BASE_URL;
 for (const { id, text, profile } of intents.filter((i) =>
   [5, 15, 20, 29, 34].includes(i.id),

@@ -5,10 +5,10 @@
   "scripts": {
     "test": "node scripts/check.mjs test",
     "test:mcp": "node scripts/check.mjs mcp",
-    "start": "node start.mjs",
+    "start": "node scripts/start.mjs",
     "eval": "node scripts/check.mjs eval",
     "build": "next build --webpack",
-    "dev": "node start.mjs dev"
+    "dev": "node scripts/start.mjs dev"
   },
   "keywords": [],
   "author": "",

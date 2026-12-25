@@ -1,4 +1,4 @@
-import { backend, python } from "../start.mjs";
+import { backend, python } from "./start.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,14 +49,14 @@ try {
       ? [
           "--test",
           "--test-concurrency=1",
-          "app.test.js",
-          "client.test.js",
-          "mcp.test.js",
-          "demo.test.js",
+          "tests/app.test.js",
+          "tests/client.test.js",
+          "tests/mcp.test.js",
+          "tests/demo.test.js",
         ]
       : mcp
-        ? ["--test", "mcp.test.js"]
-        : ["eval.js"],
+        ? ["--test", "tests/mcp.test.js"]
+        : ["evaluations/eval.js"],
   );
 } finally {
   if (api?.exitCode === null) {

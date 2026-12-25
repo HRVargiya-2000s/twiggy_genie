@@ -8,10 +8,10 @@
     <a href="https://twiggygenie-khaki.vercel.app/api/docs"><img alt="API reference" src="https://img.shields.io/badge/API_reference-242145?style=for-the-badge"></a>
     <a href="ARCHITECTURE.md"><img alt="Architecture" src="https://img.shields.io/badge/Architecture-35465B?style=for-the-badge"></a>
   </p>
-  <p><a href="#try-it-in-one-minute">Quick demo</a> · <a href="#connect-an-mcp-client">MCP setup</a> · <a href="#evaluation">Evaluation</a> · <a href="#run-locally">Local setup</a> · <a href="WALKTHROUGH.md">Walkthrough</a></p>
+  <p><a href="#try-it-in-one-minute">Quick demo</a> · <a href="#connect-an-mcp-client">MCP setup</a> · <a href="#evaluation">Evaluation</a> · <a href="#run-locally">Local setup</a> · <a href="docs/WALKTHROUGH.md">Walkthrough</a></p>
 </div>
 
-[![Genie chat with meal suggestions, a live cart and a voice conversation button](docs/conversation.gif)](https://twiggygenie-khaki.vercel.app)
+[![Genie chat with meal suggestions, a live cart and a voice conversation button](docs/images/conversation.gif)](https://twiggygenie-khaki.vercel.app)
 
 > **120 restaurants · 3,000 dishes · 6 cities · 8 MCP tools**
 > Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune. All orders are simulated. No payments or deliveries occur.
@@ -28,7 +28,7 @@
 | “Tell me about the second one.” | Check the restaurant, price, spice level and listed allergens. |
 | “Add it.” | Genie adds that dish and shows a preview. You can still edit or decline. |
 
-[Desktop screenshot](docs/desktop.png) · [Mobile screenshot](docs/mobile.png) · [Voice preview](docs/voice-desktop.png)
+[Desktop screenshot](docs/images/desktop.png) · [Mobile screenshot](docs/images/mobile.png) · [Voice preview](docs/images/voice-desktop.png)
 
 ### Try a request with four constraints
 
@@ -38,7 +38,7 @@ Start a new chat with an empty cart and try the first request from the [supplied
 >
 > **Genie** · 1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 · ₹272 · 20 min. Place this order? Reply yes to confirm.
 
-That preview comes from [the recorded run](results.json). Expand **MCP calls** to inspect which tools ran and how long they took. Then try these follow-ups.
+That preview comes from [the recorded run](evaluations/results.json). Expand **MCP calls** to inspect which tools ran and how long they took. Then try these follow-ups.
 
 | Say or type | What to watch for |
 | --- | --- |
@@ -52,9 +52,9 @@ That preview comes from [the recorded run](results.json). Expand **MCP calls** t
 ## Talk to Genie
 
 <div align="center">
-  <img src="docs/mobile.png" width="29%" alt="Mobile chat and meal suggestions">
+  <img src="docs/images/mobile.png" width="29%" alt="Mobile chat and meal suggestions">
   &nbsp;&nbsp;
-  <img src="docs/voice-mobile.png" width="32%" alt="Voice mode reading a dosa preview and waiting for spoken consent">
+  <img src="docs/images/voice-mobile.png" width="32%" alt="Voice mode reading a dosa preview and waiting for spoken consent">
 </div>
 
 Tap **Talk to Genie**, allow microphone access and say “Hey Genie, order a dosa under 400 rupees.” Genie shows a live transcript, reads its reply aloud and listens for the next turn.
@@ -63,7 +63,7 @@ Tap **Talk to Genie**, allow microphone access and say “Hey Genie, order a dos
 - **Approve a voice preview** with “Yes, place order.” For a higher total, say “Yes, review total” and then “Yes, confirm total” when prompted. A bare “yes” cannot place a voice order.
 - **Control the conversation** with Interrupt, Pause, Type or End. Say “stop listening” to close the voice session. Ending the session leaves submitted requests intact.
 
-[Desktop voice preview](docs/voice-desktop.png) · Voice mode uses Indian English and browser speech services over HTTPS or localhost. Browser support varies. Your browser may process audio online. Twiggy receives text. Speech recognition does not authenticate a speaker.
+[Desktop voice preview](docs/images/voice-desktop.png) · Voice mode uses Indian English and browser speech services over HTTPS or localhost. Browser support varies. Your browser may process audio online. Twiggy receives text. Speech recognition does not authenticate a speaker.
 
 <details>
 <summary><strong>More ways to try the app</strong> · menus, group orders and repeat meals</summary>
@@ -165,14 +165,14 @@ flowchart LR
 
 ## Evaluation
 
-[View all 40 results](results.json) · [Evaluation script](eval.js) · [MCP contract tests](mcp.test.js)
+[View all 40 results](evaluations/results.json) · [Evaluation script](evaluations/eval.js) · [MCP contract tests](tests/mcp.test.js)
 
 | Original dataset · local run | Result |
 | --- | ---: |
 | First-turn success | **35 / 40 (87.5%)** |
 | Measured constraint violations | **0** |
 | Mean tool calls per request | 2.8 |
-| Mean chat latency | 241.7 ms |
+| Mean chat latency | 154.25 ms |
 | Model API cost using local rules | USD 0 |
 | Accepted alternatives that produced a safe preview | 4 / 4 |
 
@@ -196,12 +196,46 @@ Choose **City → Restaurant catalog → Include simulated branches** or pass `"
 All five reached previews in this separate simulation. The Pune office order was ₹2,860 for ten paneer biryanis and required extra approval. The two chicken biryani orders were ₹456 each. Both dessert previews were ₹148.
 
 ```sh
-BASE_URL=https://twiggygenie-khaki.vercel.app node --test demo.test.js
+BASE_URL=https://twiggygenie-khaki.vercel.app node --test tests/demo.test.js
 ```
 
 </details>
 
+## Reviewer access and feature status
+
+Open the live app in a private browser window for a fresh guest session. To test login, choose **Sign in → Create an account**, enter a new test email and a unique password of at least 10 characters, then sign out and sign back in. No shared credentials are required. For MCP clients, [create a test token](#1-create-a-test-user).
+
+| Feature | Status |
+| --- | --- |
+| Accounts, search, cart, checkout and tracking | Available with simulated orders and live status events |
+| MCP | Eight tools verified in MCP Inspector. The deployed server passed the 15 project contract tests. |
+| Chat and memory | Supports follow-up edits, a tool trace and replaying the last non-cancelled order |
+| Voice and Hinglish | Browser speech support varies. Voice tests simulated microphone input. Hinglish covers common phrases. |
+| Group orders and suggestions | Invite links support contributions. Recommendations use Indian local time. |
+
+## AI usage log
+
+| Stage | Tool and contribution | Verification |
+| --- | --- | --- |
+| Development | OpenAI Codex generated substantial portions of the Next.js interface, Python commerce API, MCP integration, dialogue logic and tests. | Local test suite, browser flows and remote MCP checks |
+| Deployment and documentation | Codex assisted with Vercel setup, troubleshooting, evaluation runs, README content and architecture notes. | Public deployment checks and a rerun of all 40 supplied intents |
+| Runtime | Gemini extracts search fields and ranking preferences when configured. Local rules handle fallback. | The commerce service enforces diet, allergen and confirmation requirements. The reported baseline uses local rules. |
+
+## Repository guide
+
+| Folder | Contents |
+| --- | --- |
+| [app](app/) and [public](public/) | Next.js interface, voice controls and static assets |
+| [api](api/) and [backend](backend/) | Vercel entry point, FastAPI, MCP tools, ordering rules and Python tests |
+| [data](data/) | Original menus, restaurants and sample intents |
+| [tests](tests/) | JavaScript tests for the client, chat, demo scenarios and MCP contract |
+| [evaluations](evaluations/) | Evaluation script and measured results |
+| [scripts](scripts/) | Local launcher, test runner and Gemini deployment check |
+| [docs](docs/) | [Interview walkthrough](docs/WALKTHROUGH.md), screenshots and animated demo |
+
 ## Run locally
+
+See [`.env.example`](.env.example) for optional server variables. Set them in your shell before starting the Python backend or in Vercel project settings.
 
 Use **Node.js 24**, **npm** and **Python 3.12**. The default setup uses SQLite and local language rules, so you can start without cloud credentials.
 
@@ -220,9 +254,9 @@ Open [localhost:3000](http://localhost:3000). The launcher starts Next.js on por
 
 | Command | Coverage |
 | --- | --- |
-| `npm test` | **50 passing checks** across Python, browser-client logic, HTTP integration, MCP and demo branches |
+| `npm test` | **54 passing checks** across Python, browser-client logic, HTTP integration, MCP and demo branches |
 | `npm run test:mcp` | 15 contract checks using the official TypeScript client against the Python server |
-| `npm run eval` | Replays all 40 supplied intents and writes `results.json` |
+| `npm run eval` | Replays all 40 supplied intents and writes `evaluations/results.json` |
 | `BASE_URL=https://twiggygenie-khaki.vercel.app npm run test:mcp` | Tests the public endpoint with fresh guest accounts and simulated orders |
 | `node scripts/check-gemini.mjs` | Checks live Gemini usage and a safe preview. Fails if local fallback handles the request |
 
@@ -253,6 +287,6 @@ Keep secrets in server environment settings. Redeploy after changing production 
 
 The catalogue provides seven allergen categories. Unknown profile allergens block ordering. Menu labels cannot establish real-world cross-contact safety. The simulator uses the supplied opening flags, and typed addresses are not geocoded. Complex requests involving several dishes may need separate turns.
 
-**Submission by [Hiren Vargiya](https://github.com/HRVargiya-2000s)** · [Dataset notes](data/README.md) · [Demo and interview guide](WALKTHROUGH.md)
+**Submission by [Hiren Vargiya](https://github.com/HRVargiya-2000s)** · [Dataset notes](data/README.md) · [Demo and interview guide](docs/WALKTHROUGH.md)
 
 [Challenge dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). Illustrative photos from Unsplash show [idli](https://images.unsplash.com/photo-1589301760014-d929f3979dbc), [curry](https://images.unsplash.com/photo-1603894584373-5ac82b2ae398) and [cake](https://images.unsplash.com/photo-1565958011703-44f9829ba187).
