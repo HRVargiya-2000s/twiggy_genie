@@ -65,6 +65,12 @@ The standard catalog uses only the supplied locations. The optional demo profile
 
 Local Next.js rewrites public API requests to the loopback FastAPI service. The Vercel configuration targets the Python entry point under api/ and a separate Next.js build. A hosted database is required there. Production uses Neon PostgreSQL. The public deployment passed an authenticated MCP handshake and a streamed chat request. Both clients returned the same cart total.
 
+## From a suggestion to a cart edit
+
+Both chat and voice pass through the same [dialogue helpers](backend/dialogue.py). A general request such as “order food now” starts a read-only search. Gemini can extract a dish, browsing intent and sorting preference from longer requests. Local rules handle common wording and resolve follow-ups even when the provider is unavailable.
+
+The server keeps a five-minute shortlist of up to 80 matching dish IDs with their estimated delivery times, quantities and constraints. Each page shows up to three. A comparison such as “which is cheapest?” focuses one of the displayed dishes. “Show more” clears that focus. The client receives structured meal details for rendering and sends a selection back by number. Adding a dish still goes through the commerce checks. A shortlist never serves as an order confirmation.
+
 ## Voice conversation
 
 The Talk to Genie dialog uses browser speech recognition and synthesis. A turn begins after a user gesture or a completed reply. Interim text stays in the dialog. A final result ends recognition before the client sends a message to the same authenticated chat endpoint. Low reported confidence, silence and browser errors pause the loop. A generation counter rejects callbacks from previous recognition and playback attempts. The orb illustrates the conversation state and does not measure audio volume.

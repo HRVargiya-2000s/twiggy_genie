@@ -1,7 +1,7 @@
 .bar .talkButton,
 #compose .compactVoice {
-  color: #b43d0c;
-  background: #ffefe4;
+  color: #5331cf;
+  background: #ece9ff;
   border-radius: 24px;
   font-weight: 650;
   padding: 9px 14px;
@@ -10,7 +10,7 @@
   display: none;
 }
 .bar [aria-pressed="true"] {
-  color: #b93c0a;
+  color: #5233ca;
   background: var(--peach);
 }
 .voiceDialog {
@@ -18,15 +18,15 @@
   max-height: 94dvh;
   text-align: center;
   background:
-    radial-gradient(ellipse 80% 49% at 50% 27%, #ffeddc, transparent),
-    linear-gradient(#fffcf7, #fff);
+    radial-gradient(ellipse 80% 49% at 50% 27%, #e4dbff, transparent),
+    linear-gradient(#fafaff, #fff);
   padding: 20px 24px 25px;
   border: 1px solid white;
   border-radius: 32px;
   box-shadow: 0 26px 100px #24130b42;
 }
 .voiceDialog::backdrop {
-  background: #171f1bc2;
+  background: #17132ccc;
   backdrop-filter: blur(9px);
 }
 .voiceTop,
@@ -71,14 +71,14 @@
   border-radius: 50%;
   z-index: -1;
   background:
-    radial-gradient(circle at 31% 17%, #fff6c8 0%, transparent 30%),
-    radial-gradient(circle at 22% 64%, #ffae3a 0%, transparent 40%),
-    radial-gradient(circle at 84% 42%, #ff4766, transparent 54%),
-    linear-gradient(160deg, #ffae45 15%, #ed4814 68%, #a33165);
+    radial-gradient(circle at 31% 17%, #bdfcff 0%, transparent 30%),
+    radial-gradient(circle at 22% 64%, #3bccea 0%, transparent 40%),
+    radial-gradient(circle at 84% 42%, #f650c1, transparent 54%),
+    linear-gradient(160deg, #8358fa 15%, #5828df 68%, #342693);
   box-shadow:
     inset 0 3px 10px #fff8,
     inset 2px -10px 20px #91391232,
-    0 7px 40px #ff681954;
+    0 7px 40px #613aff65;
   animation: voiceFlow 7s linear infinite;
 }
 .voiceOrb:after {
@@ -182,7 +182,7 @@
 }
 .voiceControls .pauseVoice {
   color: white;
-  background: #203c30;
+  background: #242145;
 }
 .voiceControls .pauseVoice:hover:enabled {
   color: white;

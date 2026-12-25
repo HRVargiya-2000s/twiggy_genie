@@ -114,7 +114,7 @@ export default function Home() {
   }, [attempt]);
   useEffect(() => {
     thread.current.scrollTop = thread.current.scrollHeight;
-  }, [messages, view]);
+  }, [messages, view, busy]);
   useEffect(() => {
     if (!active && !data?.sharing) return;
     const ctrl = new AbortController();
@@ -163,6 +163,8 @@ export default function Home() {
     let failed = false,
       decision,
       choices,
+      meals,
+      more,
       reply = "",
       tools = [];
     try {
@@ -172,7 +174,7 @@ export default function Home() {
           if (e.error) failed = true;
           if (e.tool || e.notice) tools.push(e);
           if (e.decision) decision = e.decision;
-          if (e.choices) choices = e.choices;
+          if (e.choices) ({ choices, meals, more } = e);
           reply += e.delta || e.error || "";
           const next = {
             id,
@@ -180,6 +182,8 @@ export default function Home() {
             tools: [...tools],
             decision,
             choices,
+            meals,
+            more,
           };
           setMessages((old) => old.map((m) => (m.id === id ? next : m)));
         },
@@ -187,7 +191,7 @@ export default function Home() {
       if (!voiceSession && voice && reply)
         window.speechSynthesis.speak(new SpeechSynthesisUtterance(reply));
       await refresh();
-      return { reply, failed };
+      return { reply, failed, meals };
     } catch (e) {
       setMessages((old) =>
         old.map((m) => (m.id === id ? { text: e.message } : m)),
@@ -456,15 +460,25 @@ export default function Home() {
                     </button>
                   ))}
                 </div>
-                <button
-                  className="browse"
-                  disabled={!data}
-                  onClick={() => setView("browse")}
-                >
-                  <Utensils />
-                  Browse menus
-                  <ArrowRight />
-                </button>
+                <div className="startActions">
+                  <button
+                    className="orderFood"
+                    disabled={!data}
+                    onClick={() => send("Order food")}
+                  >
+                    <Sparkles />
+                    Order food
+                  </button>
+                  <button
+                    className="browse"
+                    disabled={!data}
+                    onClick={() => setView("browse")}
+                  >
+                    <Utensils />
+                    Browse menus
+                    <ArrowRight />
+                  </button>
+                </div>
               </article>
             )}
             {messages.map((m, i) => (
@@ -498,7 +512,14 @@ export default function Home() {
                   <img className="avatar" src="/genie.svg" alt="Genie" />
                 )}
                 <div className={m.user ? "user" : "reply"}>
-                  {m.text || "Checking…"}
+                  {m.meals?.length &&
+                  i === messages.length - 1 &&
+                  !busy &&
+                  /^(Open in |My picks|Updated picks|More options).*Which would you like/.test(
+                    m.text,
+                  )
+                    ? m.text.split(" · ")[0] + " · Choose a meal to add"
+                    : m.text || "Checking…"}
                 </div>
                 {!busy && i === messages.length - 1 && m.decision && (
                   <div className="decide">
@@ -516,17 +537,58 @@ export default function Home() {
                   </div>
                 )}
                 {!busy && i === messages.length - 1 && m.choices && (
-                  <div className="picks">
-                    {m.choices.map((name, n) => (
-                      <button
-                        key={n}
-                        onClick={() => send(String(n + 1), "Add " + name)}
-                      >
-                        <Plus />
-                        {name}
-                      </button>
-                    ))}
-                  </div>
+                  <>
+                    <div className="picks">
+                      {m.choices.map((name, n) => {
+                        const dish = m.meals?.[n];
+                        return (
+                          <button
+                            key={n}
+                            onClick={() => send(String(n + 1), "Add " + name)}
+                          >
+                            <span>{n + 1}</span>
+                            <strong>
+                              {name}
+                              {dish && (
+                                <small>
+                                  {dish.restaurant} · ★ {dish.rating} · Spice{" "}
+                                  {dish.spice}/5
+                                </small>
+                              )}
+                            </strong>
+                            {dish && (
+                              <b>
+                                ₹{dish.total}
+                                <small>{dish.minutes} min</small>
+                              </b>
+                            )}
+                            <Plus />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="compare">
+                      {m.text.includes("“add it”") && (
+                        <button onClick={() => send("Add it")}>Add it</button>
+                      )}
+                      {m.choices.length > 1 &&
+                        ["Cheapest", "Fastest"].map((tag) => (
+                          <button
+                            key={tag}
+                            onClick={() =>
+                              send("Which is " + tag.toLowerCase() + "?")
+                            }
+                          >
+                            {tag}
+                          </button>
+                        ))}
+                      {m.more && (
+                        <button onClick={() => send("Show more")}>
+                          Show more <ArrowRight />
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
             ))}

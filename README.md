@@ -4,21 +4,35 @@
   <p><strong>Order food by chat, voice or an MCP client.</strong><br>One cart follows you from the first suggestion to the final confirmation.</p>
   <p>India AI Open · Round 2 · AI Engineer<br>Submitted by <a href="https://github.com/HRVargiya-2000s"><strong>Hiren Vargiya</strong></a></p>
   <p>
-    <a href="https://twiggygenie-khaki.vercel.app"><img alt="Open live demo" src="https://img.shields.io/badge/Open_live_demo-E65319?style=for-the-badge"></a>
-    <a href="https://twiggygenie-khaki.vercel.app/api/docs"><img alt="API reference" src="https://img.shields.io/badge/API_reference-203C30?style=for-the-badge"></a>
+    <a href="https://twiggygenie-khaki.vercel.app"><img alt="Open live demo" src="https://img.shields.io/badge/Open_live_demo-6544E9?style=for-the-badge"></a>
+    <a href="https://twiggygenie-khaki.vercel.app/api/docs"><img alt="API reference" src="https://img.shields.io/badge/API_reference-242145?style=for-the-badge"></a>
     <a href="ARCHITECTURE.md"><img alt="Architecture" src="https://img.shields.io/badge/Architecture-35465B?style=for-the-badge"></a>
   </p>
   <p><a href="#try-it-in-one-minute">Quick demo</a> · <a href="#connect-an-mcp-client">MCP setup</a> · <a href="#evaluation">Evaluation</a> · <a href="#run-locally">Local setup</a> · <a href="WALKTHROUGH.md">Walkthrough</a></p>
 </div>
 
-[![Genie chat with meal suggestions, a live cart and a voice conversation button](docs/desktop.png)](https://twiggygenie-khaki.vercel.app)
+[![Genie chat with meal suggestions, a live cart and a voice conversation button](docs/conversation.gif)](https://twiggygenie-khaki.vercel.app)
 
 > **120 restaurants · 3,000 dishes · 6 cities · 8 MCP tools**
 > Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune. All orders are simulated. No payments or deliveries occur.
 
 ## Try it in one minute
 
-[Open Genie](https://twiggygenie-khaki.vercel.app) as a guest. The default profile is vegetarian, in Bengaluru, with a ₹500 meal budget. Start with the first request from the [supplied evaluation set](data/intents.json).
+[Open Genie](https://twiggygenie-khaki.vercel.app) as a guest. The default profile is vegetarian, in Bengaluru, with a ₹500 meal budget. Tap **Order food** or open **Talk to Genie** and say “Order food now.” Both start a search using your current profile.
+
+| Your next turn | What changes |
+| --- | --- |
+| “Show more.” | Genie shows the next available matches. |
+| “Under three hundred rupees.” | The shortlist narrows to dishes that fit the remaining budget. |
+| “Which one is fastest?” | Genie compares the displayed delivery estimates. |
+| “Tell me about the second one.” | Check the restaurant, price, spice level and listed allergens. |
+| “Add it.” | Genie adds that dish and shows a preview. You can still edit or decline. |
+
+[Desktop screenshot](docs/desktop.png) · [Mobile screenshot](docs/mobile.png) · [Voice preview](docs/voice-desktop.png)
+
+### Try a request with four constraints
+
+Start a new chat with an empty cart and try the first request from the [supplied evaluation set](data/intents.json).
 
 > **You** · Order something spicy under ₹300 that arrives in 30 minutes, no peanuts. I am vegetarian.
 >
@@ -133,13 +147,13 @@ flowchart LR
     E --> F[("PostgreSQL or SQLite")]
     E --> G["Supplied menus"]
     B -.->|Intent extraction| H["Gemini"]
-    style D fill:#fff0e5,stroke:#e65319,color:#702608
+    style D fill:#ede9ff,stroke:#6544e9,color:#372580
     style E fill:#e8f4eb,stroke:#346749,color:#183d27
 ```
 
 | Responsibility | Implementation |
 | --- | --- |
-| Dialogue | [Genie](backend/agent.py) asks clarifying questions, interprets edits and handles consent. Gemini returns validated search fields. Local rules handle fallback. |
+| Dialogue | [Genie](backend/agent.py) asks clarifying questions, interprets edits and handles consent. [Dialogue helpers](backend/dialogue.py) resolve references to menu results. Gemini extracts search fields and ranking preferences. Local rules handle fallback. |
 | Tool access | [Python MCP SDK](backend/tools.py) exposes typed schemas and binds each request to an authenticated account. The web agent uses the same registry. |
 | Checkout | [Commerce service](backend/commerce.py) checks city, opening status, diet, allergens, limits and the exact quoted cart. Restaurant descriptions are stripped before they reach the agent. |
 | Persistence | [Storage adapter](backend/store.py) uses revision-checked writes so concurrent edits cannot silently overwrite each other. |
@@ -158,7 +172,7 @@ flowchart LR
 | First-turn success | **35 / 40 (87.5%)** |
 | Measured constraint violations | **0** |
 | Mean tool calls per request | 2.8 |
-| Mean chat latency | 144.175 ms |
+| Mean chat latency | 241.7 ms |
 | Model API cost using local rules | USD 0 |
 | Accepted alternatives that produced a safe preview | 4 / 4 |
 
@@ -212,7 +226,7 @@ Open [localhost:3000](http://localhost:3000). The launcher starts Next.js on por
 | `BASE_URL=https://twiggygenie-khaki.vercel.app npm run test:mcp` | Tests the public endpoint with fresh guest accounts and simulated orders |
 | `node scripts/check-gemini.mjs` | Checks live Gemini usage and a safe preview. Fails if local fallback handles the request |
 
-The 50 checks include 11 Python tests, 4 browser-client tests, 15 integration tests, 15 dedicated MCP tests and 5 demo scenarios. Local checks use temporary SQLite databases. Speech tests use simulated browser events. Run these commands sequentially because the local test runners share a port.
+The 54 checks include 11 Python tests, 4 browser-client tests, 19 integration tests, 15 dedicated MCP tests and 5 demo scenarios. Local checks use temporary SQLite databases. Speech tests use simulated browser events. Run these commands sequentially because the local test runners share a port.
 
 <details>
 <summary><strong>Deploy on Vercel</strong> · environment variables and troubleshooting</summary>

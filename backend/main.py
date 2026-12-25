@@ -265,7 +265,24 @@ async def converse(req: Request, body: Chat, row=account_dependency):
                 # Send display fields only, never an internal confirmation ID.
                 if "picks" in pending:
                     await queue.put(
-                        {"choices": [dishes[k]["name"] for k in pending["picks"]]}
+                        {
+                            "choices": [dishes[k]["name"] for k in pending["picks"]],
+                            "meals": [
+                                {
+                                    "name": dishes[k]["name"],
+                                    "restaurant": restaurants[
+                                        dishes[k]["restaurant_id"]
+                                    ]["name"],
+                                    "total": dishes[k]["price"] * pending["quantity"],
+                                    "minutes": pending.get("eta", {}).get(k),
+                                    "rating": dishes[k]["rating"],
+                                    "spice": dishes[k]["spice_level"],
+                                }
+                                for k in pending["picks"]
+                            ],
+                            "more": pending.get("offset", 0) + len(pending["picks"])
+                            < len(pending.get("pool", [])),
+                        }
                     )
                 elif "offer" in pending:
                     await queue.put({"decision": "add"})

@@ -280,3 +280,59 @@ test("voice checkout distinguishes review, final consent and refusal", async () 
   assert.match(await say("yes review total"), /yes confirm total/i);
   assert.match(await say("yes confirm total"), /Order placed/);
 });
+
+test("food requests and speech variants browse without changing the cart", async () => {
+  const { token } = await connect();
+  for (const message of [
+    "Order Food",
+    "Order food now!",
+    "I want to order some food",
+    "Hey Genie, could I have some food now please?",
+    "ordr fod",
+    "I'm hungry",
+  ]) {
+    const reply = await post("/api/chat", { message }, token);
+    assert.match(reply, /Open in Bengaluru.*Which would you like/);
+  }
+  assert.equal((await post("/api/view_cart", {}, token)).total, 0);
+});
+
+test("voice compares current suggestions, then adds only the chosen item", async () => {
+  const { token } = await connect();
+  const say = (message) =>
+    post(
+      "/api/chat",
+      { message, voice_session: "test-voice-session-4" },
+      token,
+    );
+  assert.match(await say("Order food now"), /Open in/);
+  const page = await say("show more");
+  assert.match(page, /More options/);
+  const prices = Array.from(page.matchAll(/₹(\d+)/g), (m) => Number(m[1]));
+  const reply = await say("Which one is cheapest?");
+  assert.ok(reply.includes("₹" + Math.min(...prices)));
+  assert.match(await say("Tell me about the second one"), /Option 2/);
+  assert.equal((await post("/api/view_cart", {}, token)).total, 0);
+  assert.match(await say("add it"), /yes place order/i);
+  assert.equal((await post("/api/view_cart", {}, token)).total, prices[1]);
+  assert.match(await say("yes"), /Nothing placed/);
+});
+
+test("spoken price limits persist across selection", async () => {
+  const { token } = await connect();
+  const say = (message) => post("/api/chat", { message }, token);
+  await say("Order food");
+  const options = await say("under three hundred rupees");
+  assert.match(options, /Updated picks/);
+  assert.ok([...options.matchAll(/₹(\d+)/g)].every((m) => Number(m[1]) <= 300));
+  assert.match(await say("add it"), /Which option/);
+  assert.match(await say("I'll take the first one"), /Place this order/);
+});
+
+test("a new dish request keeps the previous limit while browsing", async () => {
+  const { token } = await connect();
+  const ask = (message) => post("/api/chat", { message }, token);
+  assert.match(await ask("Show the cheapest food under ₹150"), /My picks/);
+  await ask("order a dosa");
+  assert.ok((await post("/api/view_cart", {}, token)).total <= 150);
+});

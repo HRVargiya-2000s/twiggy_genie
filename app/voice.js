@@ -101,7 +101,29 @@ export function createVoiceSession(browser, update, request, close) {
         return;
       }
       update({ reply: result.reply });
-      play(result.reply);
+      const options = result.meals;
+      if (
+        options?.length &&
+        result.reply.includes("Which would you like?") &&
+        !result.reply.includes("allergens")
+      ) {
+        const spoken = options.map(
+          (meal, i) =>
+            "Option " +
+            (i + 1) +
+            ". " +
+            meal.name +
+            ", ₹" +
+            meal.total +
+            ", " +
+            meal.minutes +
+            " min.",
+        );
+        play(
+          spoken.join(" ") +
+            " Which would you like? You can also ask about an option.",
+        );
+      } else play(result.reply);
     } catch {
       if (id === version)
         pause(

@@ -96,9 +96,9 @@ export default function VoiceMode({ send, close, busy, cart }) {
         {error && <p role="alert">{error}</p>}
         {!heard && !reply && !error && (
           <p>
-            Try “Find a dosa under 300 rupees”
+            Try “Order food”
             <br />
-            or “What’s in my cart?”
+            then ask “Which one is cheapest?”
           </p>
         )}
       </div>
